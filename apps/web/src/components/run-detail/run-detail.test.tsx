@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { RunDetail, type ReviewResult } from "@prc/shared";
 import { getSample } from "@/server/samples";
-import { postDisabledReason, RunDetailView, toolCallViews } from "./run-detail";
+import { RunDetailView, toolCallViews } from "./run-detail";
 
 afterEach(cleanup);
 
@@ -131,12 +131,5 @@ describe("helpers", () => {
       ["get_pr_diff", "failed"],
     ]);
     expect(views[1]?.errorCode).toBe("not_found");
-  });
-
-  it("gives fixed reasons for posting", () => {
-    expect(postDisabledReason(makeRun())).toBeNull();
-    expect(postDisabledReason(makeRun({ source: "seed" }))).toMatch(/live runs/);
-    expect(postDisabledReason(makeRun({ status: "failed" }))).toMatch(/finished review/);
-    expect(postDisabledReason(makeRun({ headSha: null }))).toMatch(/commit/);
   });
 });

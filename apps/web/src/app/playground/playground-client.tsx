@@ -102,6 +102,19 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
     if (state.phase === "done" || state.phase === "error") router.refresh();
   }, [state.phase, router]);
 
+  // The key, and the request that carried it, are not needed once a run settles (success or
+  // error): drop them so they do not linger in component state. A retry of a keyless request
+  // stays possible; a BYO run asks for the key again.
+  // (Adjusted during render on the phase change, the React-endorsed alternative to an effect.)
+  const [seenPhase, setSeenPhase] = useState(state.phase);
+  if (seenPhase !== state.phase) {
+    setSeenPhase(state.phase);
+    if (state.phase === "done" || state.phase === "error") {
+      if (form.byoKey !== "") setForm({ ...form, byoKey: "" });
+      if (lastRequest?.byoKey !== undefined) setLastRequest(null);
+    }
+  }
+
   const parsedResult = useMemo(() => {
     if (state.phase !== "done" || state.result === null) return null;
     const r = ReviewResult.safeParse(state.result);

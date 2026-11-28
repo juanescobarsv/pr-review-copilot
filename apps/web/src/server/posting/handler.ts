@@ -36,7 +36,10 @@ function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (origin === null) return false;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const host = new URL(origin).host;
+    // Next may rewrite `request.url` to `localhost` when bound to 127.0.0.1, so the Host header
+    // the browser actually used is accepted as well.
+    return host === new URL(request.url).host || host === request.headers.get("host");
   } catch {
     return false;
   }

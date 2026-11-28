@@ -4,14 +4,6 @@ import type { ToolCallView } from "@/lib/run-stream";
 import { RunHeader } from "./run-header";
 import { RunReviewClient } from "./run-review-client";
 
-/** Fixed reasons (never DB or upstream text) for why posting is unavailable; null when eligible. */
-export function postDisabledReason(run: RunDetail): string | null {
-  if (run.source !== "live") return "Only live runs can be posted to GitHub.";
-  if (run.status !== "succeeded") return "Only a finished review can be posted.";
-  if (run.headSha === null) return "The pull request commit is unknown, so it cannot be posted.";
-  return null;
-}
-
 export function toolCallViews(run: RunDetail): ToolCallView[] {
   return run.toolCalls.map((c) => ({
     seq: c.seq,
@@ -27,7 +19,14 @@ export function toolCallViews(run: RunDetail): ToolCallView[] {
 }
 
 /** Header stats, trace and result of one stored run. */
-export function RunDetailView({ run }: { run: RunDetail }) {
+export function RunDetailView({
+  run,
+  disabledReason = null,
+}: {
+  run: RunDetail;
+  /** Fixed string from `disabledReasonFor`; null when posting is allowed. */
+  disabledReason?: string | null;
+}) {
   // Never trust stored JSON: only parse output reaches the result view.
   const parsed = run.result === null ? null : ReviewResult.safeParse(run.result);
   return (
@@ -45,7 +44,7 @@ export function RunDetailView({ run }: { run: RunDetail }) {
           skippedFiles={run.skippedFiles}
           prUrl={run.prUrl}
           post={run.post}
-          disabledReason={postDisabledReason(run)}
+          disabledReason={disabledReason}
         />
       ) : (
         <p
