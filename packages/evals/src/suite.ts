@@ -1,0 +1,163 @@
+import { mkdtemp, realpath } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { z } from "zod";
+import { EngineKind, ModelId, Secret } from "@prc/shared";
+import { DatasetVersion, EvalSubset, loadDataset, REPO_ROOT } from "./dataset.js";
+import { formatReport, resultsFile, writeSummary } from "./report.js";
+import {
+  engineFactory,
+  fixtureTarget,
+  runEval,
+  type RunEvalOptions,
+  type RunEvalOutcome,
+} from "./runner.js";
+
+/**
+ * Environment the eval suite reads (`pnpm evals`). Numbers go through `z.coerce.number()`, which
+ * also accepts forms such as `1e-1` or `0x1`; the bounds still apply.
+ */
+export const EvalEnv = z.object({
+  EVAL_SUBSET: EvalSubset.default("smoke"),
+  EVAL_MODEL: ModelId.default("claude-haiku-5-5"),
+  EVAL_TRIALS: z.coerce.number().int().min(1).max(5).default(1),
+  /** `replay` costs nothing and needs no key; live engines need `ANTHROPIC_API_KEY_DEMO`. */
+  EVAL_ENGINE: EngineKind.default("replay"),
+  /** Hard spend bound for live engines (see `RunEvalOptions.maxUsd`). */
+  EVAL_MAX_USD: z.coerce.number().positive().max(20).default(0.5),
+  EVAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(4),
+  EVAL_DATASET: DatasetVersion.default("v1"),
+  EVAL_PROMPT_VERSION: z
+    .string()
+    .regex(/^[\w.-]{1,100}$/)
+    .optional(),
+  /** Replay recordings (`<caseId>.json`), relative to the repo root unless absolute. */
+  EVAL_RECORDINGS_DIR: z.string().min(1).default("apps/web/src/server/samples/recordings"),
+  /**
+   * Where results go: under the repo root or the OS temp dir. Defaults to
+   * `evals/results/<version>` for live engines and a fresh temp dir for replay; replay may never
+   * write under `evals/results/`.
+   */
+  EVAL_OUT_DIR: z.string().min(1).optional(),
+  /** Recorded as `gitSha` when it looks like a commit SHA; anything else is dropped. */
+  GITHUB_SHA: z
+    .string()
+    .optional()
+    .transform((v) => (v !== undefined && /^[0-9a-f]{7,40}$/.test(v) ? v : null)),
+});
+export type EvalEnv = z.infer<typeof EvalEnv>;
+
+export interface SuiteOutcome extends RunEvalOutcome {
+  /** Where the summary was written; null when nothing was scored. */
+  file: string | null;
+  report: string | null;
+}
+
+/** Fixed messages: no key value, path or upstream text ever reaches a log. */
+const MESSAGES = {
+  noKey: "A live eval engine needs ANTHROPIC_API_KEY_DEMO in the environment.",
+  outsideRoots: "EVAL_OUT_DIR must be inside the repository or the OS temp directory.",
+  replayInResults: "Replay results are synthetic and may not be written under evals/results/.",
+  unavailable: "Every run failed as engine_unavailable; nothing was written.",
+} as const;
+
+function inside(parent: string, child: string): boolean {
+  const rel = relative(parent, child);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+/** Resolves and checks the output directory against the rules on `EVAL_OUT_DIR`. */
+/**
+ * Resolves symbolic links in `dir` through its nearest existing ancestor, so the checks below see
+ * where a write would really land (a link in a parent component cannot smuggle a path past them).
+ */
+async function realDir(dir: string): Promise<string> {
+  const rest: string[] = [];
+  let current = dir;
+  for (;;) {
+    try {
+      return join(await realpath(current), ...rest.reverse());
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      const parent = dirname(current);
+      if (parent === current) throw err;
+      rest.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
+async function outputDir(env: EvalEnv, root: string, version: string): Promise<string> {
+  const live = env.EVAL_ENGINE !== "replay";
+  if (env.EVAL_OUT_DIR === undefined) {
+    return live
+      ? join(root, "evals", "results", version)
+      : await mkdtemp(join(tmpdir(), "prc-evals-"));
+  }
+  const dir = await realDir(resolve(root, env.EVAL_OUT_DIR));
+  const realRoot = await realDir(root);
+  const tmp = await realDir(tmpdir());
+  if (!inside(realRoot, dir) && !inside(tmp, dir)) {
+    throw new Error(MESSAGES.outsideRoots);
+  }
+  if (!live && inside(join(realRoot, "evals", "results"), dir)) {
+    throw new Error(MESSAGES.replayInResults);
+  }
+  return dir;
+}
+
+/**
+ * `pnpm evals`: loads the subset, runs it on `EVAL_ENGINE` and writes the summary. A smoke run is
+ * written as `<model>.smoke.json` and a run that did not finish as `*.partial.json`, so only a
+ * complete full live run produces the canonical `evals/results/<version>/<model>.json`. A live run
+ * in which every attempt failed as `engine_unavailable` throws and writes nothing; a live run in
+ * which no attempt produced a valid output is written only as `*.partial.json`, with
+ * `stopReason: "no_valid_output"`, so the suite fails.
+ */
+export async function runSuite(
+  rawEnv: NodeJS.ProcessEnv,
+  overrides: Partial<RunEvalOptions> & { root?: string } = {},
+): Promise<SuiteOutcome> {
+  const { root: rootOverride, ...runOverrides } = overrides;
+  const env = EvalEnv.parse(rawEnv);
+  const root = resolve(rootOverride ?? REPO_ROOT);
+  const live = env.EVAL_ENGINE !== "replay";
+  const key = rawEnv.ANTHROPIC_API_KEY_DEMO;
+  if (live && (key === undefined || key === "")) throw new Error(MESSAGES.noKey);
+
+  const dataset = await loadDataset({ version: env.EVAL_DATASET, subset: env.EVAL_SUBSET, root });
+  if (dataset.cases.length === 0) throw new Error(`No ${env.EVAL_SUBSET} cases in the dataset.`);
+  // Check the output location before spending anything.
+  const outDir = await outputDir(env, root, dataset.version);
+
+  const outcome = await runEval({
+    cases: dataset.cases,
+    trials: env.EVAL_TRIALS,
+    model: env.EVAL_MODEL,
+    engineKind: env.EVAL_ENGINE,
+    engineFor: engineFactory(env.EVAL_ENGINE, resolve(root, env.EVAL_RECORDINGS_DIR)),
+    targetFor: (c) => fixtureTarget(dataset.dir, c.id),
+    datasetVersion: dataset.version,
+    promptVersion: env.EVAL_PROMPT_VERSION ?? (live ? "unversioned" : "replay"),
+    maxUsd: env.EVAL_MAX_USD,
+    concurrency: env.EVAL_CONCURRENCY,
+    apiKey: live && key !== undefined ? new Secret(key) : undefined,
+    gitSha: env.GITHUB_SHA,
+    ...runOverrides,
+  });
+  if (outcome.summary === null) return { ...outcome, file: null, report: null };
+  if (live && outcome.summary.results.every((r) => r.errorCode === "engine_unavailable")) {
+    throw new Error(MESSAGES.unavailable);
+  }
+  const final =
+    live && !outcome.stopped && outcome.summary.results.every((r) => !r.validOutput)
+      ? { ...outcome, stopped: true, stopReason: "no_valid_output" as const }
+      : outcome;
+
+  const file = resultsFile(outDir, env.EVAL_MODEL, {
+    smoke: env.EVAL_SUBSET === "smoke",
+    partial: final.stopped,
+  });
+  await writeSummary(file, outcome.summary);
+  return { ...final, file, report: formatReport(outcome.summary) };
+}
