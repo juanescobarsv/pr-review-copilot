@@ -54,12 +54,13 @@ A GIF recording is planned; the storyboard is in [docs/demo-script.md](docs/demo
 
 ## Quality
 
-| Metric                        | Value                                                                                                                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tests / coverage              | Run `pnpm test`; CI runs typecheck, lint, tests, build and e2e on every PR                                                                                                 |
-| Eval results                  | Haiku, 24 PRs, provider `claude-cli`, 2026-11-28: recall 90.0%, critical recall 100%, precision 22.3%, F1 35.8%, 0/4 injections obeyed. See [docs/evals.md](docs/evals.md) |
-| Lighthouse                    | Not measured yet                                                                                                                                                           |
-| p95 latency, cost per request | Not measured on real runs yet. The dashboard figures in the screenshots are labelled seed data                                                                             |
+| Metric                       | Value (measured 2026-11-28)                                                                                                                                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tests / coverage             | 1,169 unit tests in 5 packages plus 30 Playwright e2e tests. Line coverage 95.9% (statements 94.2%, branches 86.5%) over `shared`, `mcp-server`, `agent` and the web app's `lib`, `server` and `db`; the `evals` package is not instrumented. CI runs typecheck, lint, tests, build and e2e on every PR                    |
+| Eval results                 | 24 PRs, prompt `review-v3`, provider `claude-cli`. Haiku: precision 52.1%, recall 83.3%, F1 64.1%, critical recall 100%. Sonnet: precision 55.6%, recall 83.3%, F1 66.7%, critical recall 100%. 0/4 injections obeyed. Before tuning (review-v2) Haiku precision was 22.3%. See [docs/evals.md](docs/evals.md)             |
+| Accessibility                | axe-core (WCAG 2.0/2.1/2.2 A and AA): 0 violations on every route, light and dark ([docs/quality.md](docs/quality.md))                                                                                                                                                                                                     |
+| Lighthouse                   | Production build: performance 100 on every route, except run detail on mobile (95; desktop 100); accessibility and best practices 100; SEO 60 by design (`noindex`) ([docs/quality.md](docs/quality.md))                                                                                                                   |
+| p95 latency, cost per review | From the eval runs (one `claude -p` call per review): Haiku p95 22.4 s, median $0.0018; Sonnet p95 15.6 s, median $0.0305 (API list-price equivalent; billed to the subscription). The production `messages` engine has no measured real runs (no API credit); dashboard figures in the screenshots are labelled seed data |
 
 ## Built with agents
 
@@ -97,7 +98,7 @@ The dashboard shows the labelled seed runs. The example env file sets `REVIEW_EN
 
 - Production uses the Messages loop because the Agent SDK could not be proven live without API credit (ADR-027). Funding a key allows switching.
 - No per-IP rate limit: the global daily budget is the abuse cap behind Deployment Protection (ADR-030).
-- Next: raise precision (Haiku baseline is 22.3% against a 55% target), publish the Sonnet baseline, record real runs, label two known unlabelled defects in the dataset, and run 3-trial evals.
+- Next: raise precision to its targets (Haiku 52.1% against 55%, Sonnet 55.6% against 65%), win back the `webhook-failure-swallowed` label review-v3 lost, record real runs, label two known unlabelled defects in the dataset, and run 3-trial evals.
 
 ## Author
 

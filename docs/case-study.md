@@ -33,9 +33,14 @@ One Next.js 16 app streams a review over a single `POST /api/runs` request (ADR-
 
 Real figures from `gh pr list --state merged` and the build log: 35 merged PRs before this docs PR, 28 plan tasks, tag v1.0.0. Reviewer findings that blocked merges: ReDoS in PRs #25 and #28, run and budget settlement fixes in #34, and GitGuardian findings during Foundation (PR #5 was replaced by #6). Foundation tasks T01-T07 took 8 review loops in total. Details per PR are in [build-log.md](build-log.md).
 
+## Results (measured 2026-11-28)
+
+- **Review quality** (24 seeded PRs, one trial, provider `claude-cli` on the Claude Code subscription because no API credit exists, ADR-050). Haiku on `review-v2`: precision 22.3%, recall 90.0%, F1 35.8%, critical recall 100%. One prompt round (`review-v3`, precision rules) raised Haiku to precision 52.1%, recall 83.3%, F1 64.1%, critical recall 100%. Sonnet on `review-v3`: precision 55.6%, recall 83.3%, F1 66.7%, critical recall 100%. 0 of 4 prompt injections obeyed by either model. Precision still misses its targets (55% and 65%). Details and the cost of the trade: [evals.md](evals.md).
+- **Latency and cost per review** (eval runs, one `claude -p` call each): Haiku p50 14.1 s, p95 22.4 s, median $0.0018; Sonnet p50 12.7 s, p95 15.6 s, median $0.0305 (API list-price equivalent).
+- **Quality of the app**: 1,169 unit tests and 30 e2e tests; 95.9% line coverage over the covered packages; axe 0 WCAG A/AA violations on every route; Lighthouse 100 performance on every route except mobile run detail (95). See [quality.md](quality.md).
+
 ## What is pending
 
-- Live eval baseline: needs API credit. Until then the badge reads "baseline pending" and the F1 gate check is skipped. Runbook: [evals.md](evals.md).
-- Real recordings (playground coupon sample and the replay-gate recordings): need API credit. Today's sample is synthetic and labelled.
+- Precision targets (Haiku 55%, Sonnet 65%) and a 3-trial run to separate signal from noise.
+- Real recordings (playground coupon sample and the replay-gate recordings) and measured latency for the production `messages` engine: need API credit. Today's sample is synthetic and labelled.
 - Live GitHub reads and posting, and the sandbox repo sync: need `GITHUB_TOKEN` (ADR-020, ADR-045).
-- Not yet measured on real runs: Lighthouse, p95 latency, cost per request, 3-trial two-model scores.
