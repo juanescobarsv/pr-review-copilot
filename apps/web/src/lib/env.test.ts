@@ -1,16 +1,105 @@
+import { Secret } from "@prc/shared";
 import { describe, expect, it } from "vitest";
 import { serverEnv } from "./env";
 
+const base = {
+  DATABASE_URL: "postgres://u:p@localhost:5432/db",
+  ANTHROPIC_API_KEY_DEMO: "x",
+};
+
 describe("serverEnv", () => {
-  it("parses a valid environment and applies defaults", () => {
-    const env = serverEnv({
-      DATABASE_URL: "postgres://u:p@localhost:5432/db",
-      ANTHROPIC_API_KEY_DEMO: "x",
+  it("applies every default", () => {
+    const env = serverEnv(base);
+    expect(env).toMatchObject({
+      DAILY_BUDGET_USD: 3,
+      DAILY_RUN_LIMIT: 40,
+      PER_RUN_CAP_USD: 0.75,
+      REVIEW_ENGINE: "agent-sdk",
+      GITHUB_ADAPTER: "octokit",
+      GITHUB_POST_ALLOWLIST: [],
     });
-    expect(env.DAILY_BUDGET_USD).toBe(3);
+    expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
   });
 
-  it("reports missing keys by name only", () => {
+  it("defaults the engine to messages on Vercel production", () => {
+    expect(serverEnv({ ...base, VERCEL_ENV: "production" }).REVIEW_ENGINE).toBe("messages");
+    expect(serverEnv({ ...base, VERCEL_ENV: "preview" }).REVIEW_ENGINE).toBe("agent-sdk");
+  });
+
+  it("rejects replay in production but allows it elsewhere", () => {
+    expect(() => serverEnv({ ...base, REVIEW_ENGINE: "replay", VERCEL_ENV: "production" })).toThrow(
+      /REVIEW_ENGINE/,
+    );
+    expect(serverEnv({ ...base, REVIEW_ENGINE: "replay" }).REVIEW_ENGINE).toBe("replay");
+  });
+
+  it("does not require the Anthropic key for replay", () => {
+    const env = serverEnv({ DATABASE_URL: base.DATABASE_URL, REVIEW_ENGINE: "replay" });
+    expect(env.ANTHROPIC_API_KEY_DEMO).toBeUndefined();
+    expect(() => serverEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/ANTHROPIC_API_KEY_DEMO/);
+  });
+
+  it("treats empty values as unset and GITHUB_TOKEN as optional", () => {
+    const env = serverEnv({ ...base, GITHUB_TOKEN: "", GITHUB_POST_ALLOWLIST: "" });
+    expect(env.GITHUB_TOKEN).toBeUndefined();
+    const token = serverEnv({ ...base, GITHUB_TOKEN: "t" }).GITHUB_TOKEN;
+    expect(token).toBeInstanceOf(Secret);
+    expect(token?.reveal()).toBe("t");
+  });
+
+  it("parses the posting allowlist", () => {
+    const env = serverEnv({ ...base, GITHUB_POST_ALLOWLIST: "Acme/Shop, me/sandbox" });
+    expect(env.GITHUB_POST_ALLOWLIST).toEqual(["acme/shop", "me/sandbox"]);
+    expect(() => serverEnv({ ...base, GITHUB_POST_ALLOWLIST: "nope" })).toThrow(
+      /GITHUB_POST_ALLOWLIST/,
+    );
+  });
+
+  it("wraps credentials in Secret and rejects non-printable or oversized ones", () => {
+    const env = serverEnv(base);
+    expect(env.ANTHROPIC_API_KEY_DEMO?.reveal()).toBe("x");
+    expect(JSON.stringify(env)).not.toContain('"x"');
+    expect(() => serverEnv({ ...base, GITHUB_TOKEN: "a b" })).toThrow(/GITHUB_TOKEN/);
+    expect(() => serverEnv({ ...base, ANTHROPIC_API_KEY_DEMO: "k\nx" })).toThrow(/ANTHROPIC/);
+    expect(() => serverEnv({ ...base, GITHUB_TOKEN: "a".repeat(257) })).toThrow(/GITHUB_TOKEN/);
+  });
+
+  it("bounds the budget values", () => {
+    expect(() => serverEnv({ ...base, DAILY_BUDGET_USD: "1e2" })).toThrow(/DAILY_BUDGET_USD/);
+    expect(() => serverEnv({ ...base, DAILY_BUDGET_USD: "0x10" })).toThrow(/DAILY_BUDGET_USD/);
+    expect(() => serverEnv({ ...base, DAILY_BUDGET_USD: "101" })).toThrow(/DAILY_BUDGET_USD/);
+    expect(() => serverEnv({ ...base, DAILY_BUDGET_USD: "0.5" })).toThrow(/PER_RUN_CAP_USD/);
+    expect(
+      serverEnv({ ...base, DAILY_BUDGET_USD: "5", PER_RUN_CAP_USD: "1.5" }).PER_RUN_CAP_USD,
+    ).toBe(1.5);
+  });
+
+  it("restricts URL schemes", () => {
+    expect(() => serverEnv({ ...base, DATABASE_URL: "http://localhost/db" })).toThrow(
+      /DATABASE_URL/,
+    );
+    expect(serverEnv({ ...base, DATABASE_URL: "postgresql://u@h/db" }).DATABASE_URL).toBeDefined();
+    expect(() => serverEnv({ ...base, DATABASE_URL_TEST: "mysql://u@h/db" })).toThrow(
+      /DATABASE_URL_TEST/,
+    );
+    expect(() => serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: "file:///etc/passwd" })).toThrow(
+      /OTEL/,
+    );
+    expect(
+      serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel.example.com" }),
+    ).toBeDefined();
+  });
+
+  it("rejects dot segments in the allowlist", () => {
+    expect(() => serverEnv({ ...base, GITHUB_POST_ALLOWLIST: "../x" })).toThrow(/ALLOWLIST/);
+    expect(() => serverEnv({ ...base, GITHUB_POST_ALLOWLIST: "a/.." })).toThrow(/ALLOWLIST/);
+  });
+
+  it("reports invalid keys by name only", () => {
     expect(() => serverEnv({})).toThrow(/DATABASE_URL/);
+    expect(() => serverEnv({ ...base, DATABASE_URL: "super-secret-not-a-url" })).toThrow(
+      /^(?!.*super-secret)/,
+    );
   });
 });
