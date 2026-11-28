@@ -1,0 +1,295 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ModelId, ReviewResult, type BudgetStatus, type ReviewRunRequestInput } from "@prc/shared";
+import { useRunStream, type RunViewState } from "@/lib/run-stream";
+import { RunTracePanel, formatCost } from "@/components/run";
+import { ReviewResultView } from "@/components/review";
+import { PostReviewPanel } from "@/components/posting/post-review-panel";
+import { buildRequest, type PlaygroundForm } from "./form-logic";
+
+export interface PlaygroundClientProps {
+  samples: readonly { id: string; title: string }[];
+  budget: BudgetStatus | null;
+}
+
+const MODEL_LABEL: Record<ModelId, string> = {
+  "claude-haiku-5-5": "Haiku (default, cheaper)",
+  "claude-sonnet-5-5": "Sonnet (slower, deeper)",
+};
+
+const field =
+  "w-full rounded border border-neutral-500 bg-transparent px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2";
+
+function BudgetLine({ budget }: { budget: BudgetStatus | null }) {
+  if (!budget) return <p className="text-sm">The budget status is unavailable.</p>;
+  return (
+    <p className="text-sm" data-testid="budget-status">
+      Today&apos;s budget: {formatCost(budget.remainingUsd)} left of{" "}
+      {formatCost(budget.dailyBudgetUsd)} ({budget.runs} of {budget.runLimit} runs used).
+    </p>
+  );
+}
+
+/** Selection state lives here, one level above the markdown bodies, and resets per run. */
+function FinishedRun({ state, result }: { state: RunViewState; result: ReviewResult }) {
+  const [selected, setSelected] = useState<ReadonlySet<number>>(
+    () => new Set(result.comments.map((_, i) => i)),
+  );
+  const recorded = state.source === "recorded";
+  return (
+    <div className="space-y-4">
+      {recorded && (
+        <p
+          data-testid="recorded-label"
+          className="inline-block rounded border border-neutral-500 px-2 py-1 text-xs font-semibold"
+        >
+          Recorded run (replayed, no model call)
+        </p>
+      )}
+      {state.runId !== null && (
+        <p className="text-sm">
+          <a className="underline" href={`/runs/${state.runId}`} data-testid="run-link">
+            Open run details
+          </a>
+        </p>
+      )}
+      <ReviewResultView
+        result={result}
+        partial={state.partial}
+        skippedFiles={state.skippedFiles}
+        selection={{ selected, onChange: setSelected }}
+      />
+      {state.runId !== null && state.pr !== null && (
+        <PostReviewPanel
+          runId={state.runId}
+          commentCount={result.comments.length}
+          selected={selected}
+          onSelectionChange={setSelected}
+          disabledReason={null}
+          prUrl={`https://github.com/${state.pr.owner}/${state.pr.repo}/pull/${state.pr.number}`}
+        />
+      )}
+    </div>
+  );
+}
+
+export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
+  const router = useRouter();
+  const { state, start, cancel, reset } = useRunStream();
+  const [form, setForm] = useState<PlaygroundForm>({
+    source: samples.length > 0 ? "sample" : "url",
+    prUrl: "",
+    sampleId: samples[0]?.id ?? "",
+    model: "claude-haiku-5-5",
+    keySource: "server",
+    byoKey: "",
+    mode: "recorded",
+  });
+  const [errors, setErrors] = useState<string[]>([]);
+  const [lastRequest, setLastRequest] = useState<ReviewRunRequestInput | null>(null);
+  const keyRef = useRef<HTMLInputElement>(null);
+  const set = <K extends keyof PlaygroundForm>(key: K, value: PlaygroundForm[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const busy = state.phase === "connecting" || state.phase === "streaming";
+  const recorded = form.source === "sample" && form.mode === "recorded";
+  const usesByo = form.keySource === "byo" && !recorded;
+
+  // The server-side budget line is stale once a run settles; re-render it from the server.
+  useEffect(() => {
+    if (state.phase === "done" || state.phase === "error") router.refresh();
+  }, [state.phase, router]);
+
+  const parsedResult = useMemo(() => {
+    if (state.phase !== "done" || state.result === null) return null;
+    const r = ReviewResult.safeParse(state.result);
+    return r.success ? r.data : null;
+  }, [state.phase, state.result]);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const built = buildRequest(form);
+    if (!built.ok) {
+      setErrors(built.errors);
+      return;
+    }
+    setErrors([]);
+    setLastRequest(built.input);
+    void start(built.input);
+  }
+
+  function useOwnKey() {
+    setForm((f) => ({ ...f, keySource: "byo", mode: "live" }));
+    reset();
+    setTimeout(() => keyRef.current?.focus(), 0);
+  }
+
+  return (
+    <div className="space-y-6">
+      <BudgetLine budget={budget} />
+      <form onSubmit={submit} noValidate className="space-y-4" aria-label="Review request">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Pull request</legend>
+          <div className="flex gap-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="source"
+                checked={form.source === "sample"}
+                onChange={() => set("source", "sample")}
+                disabled={samples.length === 0}
+              />
+              Sample
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="source"
+                checked={form.source === "url"}
+                onChange={() => set("source", "url")}
+              />
+              PR URL
+            </label>
+          </div>
+          {form.source === "sample" ? (
+            <select
+              aria-label="Sample"
+              className={field}
+              value={form.sampleId}
+              onChange={(e) => set("sampleId", e.target.value)}
+            >
+              {samples.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="url"
+              aria-label="Pull request URL"
+              placeholder="https://github.com/owner/repo/pull/1"
+              className={field}
+              value={form.prUrl}
+              onChange={(e) => set("prUrl", e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          )}
+        </fieldset>
+
+        <div className="flex flex-wrap gap-6">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Model</span>
+            <select
+              aria-label="Model"
+              className={field}
+              value={form.model}
+              onChange={(e) => set("model", ModelId.parse(e.target.value))}
+            >
+              {ModelId.options.map((m) => (
+                <option key={m} value={m}>
+                  {MODEL_LABEL[m]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Mode</span>
+            <select
+              aria-label="Mode"
+              className={field}
+              value={form.source === "url" ? "live" : form.mode}
+              disabled={form.source === "url"}
+              onChange={(e) => set("mode", e.target.value === "live" ? "live" : "recorded")}
+            >
+              <option value="recorded">Recorded (free, replayed)</option>
+              <option value="live">Live (calls the model)</option>
+            </select>
+          </label>
+        </div>
+
+        <fieldset className="space-y-2" disabled={recorded}>
+          <legend className="text-sm font-medium">API key</legend>
+          <div className="flex gap-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="keySource"
+                checked={!usesByo}
+                onChange={() => set("keySource", "server")}
+              />
+              Server key (counts against the daily budget)
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="keySource"
+                checked={usesByo}
+                onChange={() => set("keySource", "byo")}
+              />
+              Bring my own key
+            </label>
+          </div>
+          {usesByo && (
+            <div className="space-y-1">
+              <input
+                ref={keyRef}
+                type="password"
+                aria-label="Anthropic API key"
+                className={field}
+                value={form.byoKey}
+                onChange={(e) => set("byoKey", e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                Sent once with this request. It is never stored in the browser or on the server.
+              </p>
+            </div>
+          )}
+        </fieldset>
+
+        {errors.length > 0 && (
+          <ul
+            role="alert"
+            aria-label="Form errors"
+            className="list-disc pl-5 text-sm text-red-800 dark:text-red-300"
+          >
+            {errors.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+        >
+          Run review
+        </button>
+      </form>
+
+      <RunTracePanel
+        state={state}
+        onCancel={cancel}
+        onRetry={state.error && lastRequest ? () => void start(lastRequest) : undefined}
+      />
+      {state.error?.kind === "budget_exceeded" && (
+        <button
+          type="button"
+          onClick={useOwnKey}
+          className="rounded border border-neutral-500 px-3 py-2 text-sm font-medium"
+        >
+          Use my own key
+        </button>
+      )}
+      {parsedResult && (
+        <FinishedRun key={state.runId ?? "run"} state={state} result={parsedResult} />
+      )}
+    </div>
+  );
+}

@@ -1,13 +1,36 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import type { BudgetStatus } from "@prc/shared";
+import { getDb } from "@/db/client";
+import { budgetGuardFromEnv } from "@/server/budget";
+import { listSamples } from "@/server/samples";
+import { PlaygroundClient } from "./playground-client";
+
 export const metadata = { title: "Playground" };
 
-// Stub: T25 owns this page.
+async function loadBudget(): Promise<BudgetStatus | null> {
+  try {
+    return await budgetGuardFromEnv(getDb()).getBudgetStatus();
+  } catch {
+    return null;
+  }
+}
+
+async function Playground() {
+  // Budget is per-request data: opt out of build-time prerendering.
+  await connection();
+  const budget = await loadBudget();
+  const samples = listSamples().map(({ id, title }) => ({ id, title }));
+  return <PlaygroundClient samples={samples} budget={budget} />;
+}
+
 export default function PlaygroundPage() {
   return (
-    <main className="mx-auto max-w-3xl p-8">
+    <main className="mx-auto max-w-4xl space-y-6 p-8">
       <h1 className="text-3xl font-semibold tracking-tight">Playground</h1>
-      <p className="mt-2 text-neutral-600 dark:text-neutral-400">
-        Review a pull request or a recorded sample. Coming soon.
-      </p>
+      <Suspense fallback={<p role="status">Loading</p>}>
+        <Playground />
+      </Suspense>
     </main>
   );
 }
