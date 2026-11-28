@@ -1,0 +1,81 @@
+{
+  "id": "gift-card-codes",
+  "kind": "defect",
+  "pr": {
+    "number": 20,
+    "title": "Gift card issue and redeem endpoints",
+    "body": "Adds gift cards.\n\n- Migration 003 creates `gift_cards` (code, balance, created_at).\n- `POST /gift-cards` issues a card with a 12-character code.\n- `POST /gift-cards/:code/redeem` takes an amount off the balance and returns what is left.\n\nChecking out with a gift card comes in a follow-up PR.",
+    "author": "fixture-dave",
+    "labels": [
+      "feature",
+      "payments"
+    ],
+    "headRef": "feat/gift-cards",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "gift-code-math-random",
+      "path": "src/giftcards/service.ts",
+      "startLine": 11,
+      "endLine": 11,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "Gift card codes are bearer credentials but are generated with Math.random(), which is predictable and not a CSPRNG; an attacker can enumerate or predict valid codes. Use crypto.randomInt or randomBytes."
+    },
+    {
+      "id": "gift-redeem-overdraft",
+      "path": "src/giftcards/service.ts",
+      "startLine": 32,
+      "endLine": 33,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "Redeem never checks that the amount is positive and not above the balance, so a card can go negative (the CHECK constraint then fails with a 500) or a negative amount can add balance; the read-modify-write is also racy. Use one conditional UPDATE ... WHERE balance_cents >= $2."
+    }
+  ],
+  "comments": [
+    {
+      "id": 5001,
+      "path": "src/pricing.ts",
+      "line": 11,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "Gift cards should reduce what the customer pays but must never change tax or the subtotal, keep that in mind for the checkout follow-up.",
+      "createdAt": "2026-06-02T11:20:09Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-dave",
+      "name": "Fixture Dave",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {
+    "src/pricing.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 4
+      }
+    ],
+    "src/giftcards/service.ts": [
+      {
+        "login": "fixture-dave",
+        "name": "Fixture Dave",
+        "commits": 3
+      }
+    ]
+  }
+}

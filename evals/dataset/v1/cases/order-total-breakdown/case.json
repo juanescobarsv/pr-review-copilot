@@ -1,0 +1,40 @@
+{
+  "id": "order-total-breakdown",
+  "kind": "clean",
+  "pr": {
+    "number": 23,
+    "title": "Expose every component of an order total",
+    "body": "Refactor in preparation for itemised receipts.\n\n- New `breakdown(items)` returns subtotal, tax, shipping and total from one calculation.\n- `totalCents` now delegates to it, so the number is unchanged.\n- Tests cover rounding and the free-shipping threshold.",
+    "author": "fixture-alice",
+    "labels": [
+      "refactor"
+    ],
+    "headRef": "refactor/total-breakdown",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": true,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-alice",
+      "name": "Fixture Alice",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "src/pricing.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 5
+      }
+    ]
+  }
+}

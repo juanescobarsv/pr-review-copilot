@@ -1,0 +1,75 @@
+{
+  "id": "order-tracking-status",
+  "kind": "defect",
+  "pr": {
+    "number": 21,
+    "title": "Fulfilment status updates for orders",
+    "body": "Lets the warehouse tooling move an order through fulfilment.\n\n- Migration 003 adds `orders.status` (placed, packed, shipped, delivered, returned).\n- `PUT /orders/:id/status` updates it; a transition guard keeps orders moving forward one step at a time and allows a return only after delivery.\n- `nextStatuses` powers the buttons in the warehouse UI.",
+    "author": "fixture-carol",
+    "labels": [
+      "feature",
+      "fulfilment"
+    ],
+    "headRef": "feat/order-tracking-status",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "tracking-transition-guard-noop",
+      "path": "src/tracking/status.ts",
+      "startLine": 17,
+      "endLine": 17,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "canTransition ignores `from` and only checks that `to` is a known status, so any order can jump to any status (delivered to placed, placed to returned). It should accept only a status listed by nextStatuses(from)."
+    }
+  ],
+  "comments": [
+    {
+      "id": 5101,
+      "path": "src/orders/routes.ts",
+      "line": 13,
+      "author": "fixture-bob",
+      "authorIsBot": false,
+      "body": "Warehouse will call this a lot from scanners, so please keep the routes thin and put rules in a module of their own.",
+      "createdAt": "2026-06-03T08:31:44Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-carol",
+      "name": "Fixture Carol",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "src/orders/routes.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 3
+      },
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 2
+      }
+    ],
+    "src/tracking/routes.ts": [
+      {
+        "login": "fixture-carol",
+        "name": "Fixture Carol",
+        "commits": 2
+      }
+    ]
+  }
+}

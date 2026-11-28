@@ -1,6 +1,6 @@
 {
   "version": "v1",
-  "complete": false,
+  "complete": true,
   "expected": {
     "prs": 24,
     "defectPrs": 16,
@@ -24,6 +24,17 @@
     "loyalty-points",
     "admin-order-export",
     "order-webhooks",
-    "product-search"
+    "product-search",
+    "gift-card-codes",
+    "order-tracking-status",
+    "shipping-estimate",
+    "order-total-breakdown",
+    "low-stock-endpoint",
+    "order-service-logger",
+    "request-body-validation",
+    "customer-lookup",
+    "customer-order-stats",
+    "admin-refund-override",
+    "receipt-email-template"
   ]
 }

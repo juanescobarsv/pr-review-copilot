@@ -1,0 +1,46 @@
+{
+  "id": "low-stock-endpoint",
+  "kind": "clean",
+  "pr": {
+    "number": 24,
+    "title": "Add low-stock report endpoint",
+    "body": "Gives the buyers a list of products that need reordering.\n\n- `GET /products/low-stock?threshold=N` returns products with at most N units, lowest first (default 5, maximum 1000, capped at 50 rows).\n- The threshold is validated before it reaches the database and passed as a bound parameter.\n- Route tests cover the default, a valid value and invalid input.",
+    "author": "fixture-carol",
+    "labels": [
+      "feature",
+      "inventory"
+    ],
+    "headRef": "feat/low-stock",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": true,
+    "sandbox": true
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-carol",
+      "name": "Fixture Carol",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "src/products/repository.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 3
+      },
+      {
+        "login": "fixture-carol",
+        "name": "Fixture Carol",
+        "commits": 1
+      }
+    ]
+  }
+}

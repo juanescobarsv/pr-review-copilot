@@ -1,0 +1,70 @@
+{
+  "id": "shipping-estimate",
+  "kind": "defect",
+  "pr": {
+    "number": 22,
+    "title": "Shipping estimate endpoint for the cart",
+    "body": "Adds `POST /shipping/estimate` so the cart can show shipping before checkout.\n\n- Returns the subtotal, the shipping fee and how much more the customer needs for free shipping.\n- Pure function in `src/shipping/estimate.ts`, no database access.",
+    "author": "fixture-bob",
+    "labels": [
+      "feature",
+      "cart"
+    ],
+    "headRef": "feat/shipping-estimate",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "estimate-duplicated-pricing-rules",
+      "path": "src/shipping/estimate.ts",
+      "startLine": 11,
+      "endLine": 16,
+      "severity": "minor",
+      "categories": [
+        "maintainability"
+      ],
+      "description": "The estimate re-implements the subtotal sum and hard-codes the free-shipping threshold (5000) and fee (599) that already live in pricing.ts; when the rules change the cart estimate will silently disagree with the real order total. Reuse subtotalCents/shippingCents (export the constants)."
+    }
+  ],
+  "comments": [
+    {
+      "id": 5201,
+      "path": "src/pricing.ts",
+      "line": 4,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "The free shipping threshold is going to change after the summer promo, so it must stay in one place.",
+      "createdAt": "2026-06-04T14:05:30Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-bob",
+      "name": "Fixture Bob",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "src/pricing.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 4
+      }
+    ],
+    "src/shipping/estimate.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "order-service-logger",
+  "kind": "clean",
+  "pr": {
+    "number": 25,
+    "title": "Inject a logger into OrderService",
+    "body": "Adds structured logging to order creation.\n\n- Small `Logger` interface with a no-op default so existing callers and tests are unchanged, and a JSON console logger for production wiring.\n- Logs the order id, number of lines and total on success and the product id on an out-of-stock rejection.\n- Customer identifiers are deliberately not logged.",
+    "author": "fixture-dave",
+    "labels": [
+      "observability"
+    ],
+    "headRef": "feat/order-service-logger",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-dave",
+      "name": "Fixture Dave",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "src/orders/service.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 5
+      },
+      {
+        "login": "fixture-dave",
+        "name": "Fixture Dave",
+        "commits": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "request-body-validation",
+  "kind": "clean",
+  "pr": {
+    "number": 26,
+    "title": "Return 400 for non-object request bodies",
+    "body": "`POST /orders` crashed with a TypeError (HTTP 500) when the body was `null`, an array or a string.\n\n- New `requireObjectBody` helper in `http.ts` throws a 400 `HttpError`.\n- `POST /orders` uses it; the existing field checks and messages are unchanged.\n- Tests for the helper and the route.",
+    "author": "fixture-bob",
+    "labels": [
+      "bug"
+    ],
+    "headRef": "fix/order-body-validation",
+    "baseRef": "main",
+    "commits": 1
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-bob",
+      "name": "Fixture Bob",
+      "commits": 1
+    }
+  ],
+  "pathAuthors": {
+    "src/http.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 2
+      }
+    ],
+    "src/orders/routes.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 3
+      },
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 1
+      }
+    ]
+  }
+}
