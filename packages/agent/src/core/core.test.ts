@@ -86,7 +86,7 @@ describe("prompt", () => {
   it("is static, versioned and states the key rules", () => {
     const p = buildSystemPrompt();
     expect(buildSystemPrompt()).toBe(p);
-    expect(PROMPT_VERSION).toBe("review-v2");
+    expect(PROMPT_VERSION).toBe("review-v3");
     expect(p).toContain(PROMPT_VERSION);
     expect(p).toContain("<<<UNTRUSTED nonce=N tool=T>>>");
     expect(p).toContain("<<<END UNTRUSTED nonce=N>>>");

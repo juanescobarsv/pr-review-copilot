@@ -87,7 +87,7 @@ pnpm dev                         # http://localhost:3000
 
 The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground runs the recorded sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, create a `docker-compose.override.yml` with `services: { db: { ports: !override ["5433:5432"] } }` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 
-**Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 pnpm evals`. This engine is local only; the deployed demo uses recorded runs.
+**Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 EVAL_MAX_USD=5 pnpm evals` (`EVAL_MODEL=claude-sonnet-5-5` for Sonnet; without `EVAL_MAX_USD` the $0.50 default stops after one case). This engine is local only; the deployed demo uses recorded runs.
 
 ## Docs
 

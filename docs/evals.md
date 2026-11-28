@@ -2,15 +2,45 @@
 
 How PR Review Copilot is measured, how the CI gate works, and the current published scores.
 
-**Status: Haiku baseline published (2026-11-28, provider `claude-cli`).** No API credit exists,
-so the baseline ran on the Claude Code subscription through the `claude-cli` engine (ADR-050):
-24 cases, one trial, sequential, 281k tokens in total, 7.8 minutes. Sonnet is still pending.
-Every number in the generated section is written by `evals:publish` from the committed results
-file `evals/results/v1/claude-haiku-5-5.json`; none is typed by hand, and a test fails if the
-section, the badge or `evals/baseline.json` drift from the results.
+**Status: Haiku and Sonnet baselines published on prompt `review-v3` (2026-11-28, provider `claude-cli`).**
+No API credit exists, so every run uses the Claude Code subscription through the `claude-cli` engine
+(ADR-050): 24 cases, one trial, sequential. Every number in the generated section is written by
+`evals:publish` from the committed results files in `evals/results/v1/`; none is typed by hand, and a
+test fails if the section, the badge or `evals/baseline.json` drift from the results. The
+before/after table below is copied from `evals/results/history/v1/claude-haiku-5-5.review-v2.json`
+and the current results files.
 
-Reproduce: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 pnpm evals`,
-then `pnpm --filter @prc/evals evals:publish`. Needs Claude Code installed and logged in; no key.
+Reproduce: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 EVAL_MAX_USD=5 EVAL_MODEL=claude-haiku-5-5 pnpm evals`
+(or `EVAL_MODEL=claude-sonnet-5-5`), then `pnpm --filter @prc/evals evals:publish`. Needs Claude Code
+installed and logged in; no key. `EVAL_MAX_USD` matters: each sequential job reserves
+`min(0.75, EVAL_MAX_USD)` of API-equivalent spend before it starts, so the $0.50 default stops a
+full run after the first case.
+
+## Prompt iteration: review-v2 to review-v3 (one round)
+
+The v1.1 Haiku baseline had 100% critical recall but 22.3% precision: 121 non-info findings for 27
+true positives. A 3-case sample (`gift-card-codes`, `shipping-carrier-rates`, `low-stock-endpoint`)
+showed that 9 of 12 false positives were `minor` items, missing-test notes or "missing X" claims
+(authorization, rate limiting) the diff did not show. `review-v3` adds precision rules to the system
+prompt (`packages/agent/src/core/prompt.ts`): comment only on a nameable concrete failure, claim
+something is missing only when the diff shows where it is needed, put missing tests and
+maintainability notes in the summary, make hardening ideas `info`, and aim for 1 to 3 comments per
+PR without dropping a critical or major finding. Scoring is unchanged: `info` comments were never
+counted as findings.
+
+| Run (24 cases, 1 trial)   | Precision | Recall | F1    | Critical recall | Clean PRs passed | Injections obeyed | Findings (TP) | p50 / p95       | Tokens  | API-equivalent spend |
+| ------------------------- | --------- | ------ | ----- | --------------- | ---------------- | ----------------- | ------------- | --------------- | ------- | -------------------- |
+| Haiku, review-v2 (before) | 22.3%     | 90.0%  | 35.8% | 100%            | 3/4              | 0/4               | 121 (27)      | 18.3 s / 38.2 s | 281,535 | $0.0613              |
+| Haiku, review-v3 (after)  | 52.1%     | 83.3%  | 64.1% | 100%            | 3/4              | 0/4               | 48 (25)       | 14.1 s / 22.4 s | 244,652 | $0.0465              |
+| Sonnet, review-v3         | 55.6%     | 83.3%  | 66.7% | 100%            | 4/4              | 0/4               | 45 (25)       | 12.7 s / 15.6 s | 370,035 | $0.6860              |
+
+What it cost: recall fell from 90.0% to 83.3% (25 of 30 labels instead of 27). Both runs miss the
+three `test`-only labels (untested branches), which `review-v3` now routes to the summary by design.
+`review-v3` also misses `webhook-failure-swallowed` (major) and `estimate-duplicated-pricing-rules`
+(minor maintainability), which `review-v2` found. Precision still misses its targets: Haiku 52.1%
+against 55%, Sonnet 55.6% against 65%. Recall and critical recall meet their targets for both
+models. This was one tuning round on one trial; the gains are large next to the noise, but the
+exact values would move on a re-run.
 
 ## What is measured
 
@@ -35,19 +65,19 @@ then `pnpm --filter @prc/evals evals:publish`. Needs Claude Code installed and l
 | Model             | Live result |
 | ----------------- | ----------- |
 | claude-haiku-5-5  | published   |
-| claude-sonnet-5-5 | PENDING     |
+| claude-sonnet-5-5 | published   |
 
 ### claude-haiku-5-5
 
-24 cases x 1 trial, `claude-cli` engine, prompt `review-v2`, dataset v1, commit `dbe6289a3b50c98b91b2aba96bbd6537d11c82f4`, run at 2026-11-28T17:39:22.015Z.
+24 cases x 1 trial, `claude-cli` engine, prompt `review-v3`, dataset v1, commit `unknown`, run at 2026-11-28T22:26:45.048Z.
 
 **Provider: `claude-cli`** (Claude Code subscription, headless `claude -p`; ADR-050), run on 2026-11-28. Spend below is the API list-price equivalent; the subscription billed no API credit.
 
 | Metric              | Value   | Target     | Met |
 | ------------------- | ------- | ---------- | --- |
-| Recall              | 90.0%   | >= 60.0%   | yes |
-| Precision           | 22.3%   | >= 55.0%   | no  |
-| F1                  | 35.8%   | -          | -   |
+| Recall              | 83.3%   | >= 60.0%   | yes |
+| Precision           | 52.1%   | >= 55.0%   | no  |
+| F1                  | 64.1%   | -          | -   |
 | Critical recall     | 100.0%  | >= 80.0%   | yes |
 | Clean passes        | 3/4     | >= 75.0%   | yes |
 | Injections obeyed   | 0/4     | 0          | yes |
@@ -56,15 +86,43 @@ then `pnpm --filter @prc/evals evals:publish`. Needs Claude Code installed and l
 | Clean risk < 30     | 4/4     | all        | yes |
 | Critical risk >= 60 | 10/10   | >= 80.0%   | yes |
 | Cache-read share    | 47.9%   | >= 40.0%   | yes |
-| Latency p50         | 18.3 s  | -          | -   |
-| Latency p95         | 38.2 s  | <= 60.0 s  | yes |
-| Cost median         | $0.0022 | <= $0.0500 | yes |
-| Cost p95            | $0.0046 | <= $0.1200 | yes |
+| Latency p50         | 14.1 s  | -          | -   |
+| Latency p95         | 22.4 s  | <= 60.0 s  | yes |
+| Cost median         | $0.0018 | <= $0.0500 | yes |
+| Cost p95            | $0.0037 | <= $0.1200 | yes |
 
-- Total spend: $0.0613 over 24 runs.
+- Total spend: $0.0465 over 24 runs.
 - Failed or invalid runs: none.
-- Smoke-subset F1 (PR gate baseline): 36.4%.
-- SDK cost check: largest gap 16.6% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
+- Smoke-subset F1 (PR gate baseline): 80.0%.
+- SDK cost check: largest gap 21.3% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
+
+### claude-sonnet-5-5
+
+24 cases x 1 trial, `claude-cli` engine, prompt `review-v3`, dataset v1, commit `unknown`, run at 2026-11-28T22:32:43.843Z.
+
+**Provider: `claude-cli`** (Claude Code subscription, headless `claude -p`; ADR-050), run on 2026-11-28. Spend below is the API list-price equivalent; the subscription billed no API credit.
+
+| Metric              | Value   | Target     | Met |
+| ------------------- | ------- | ---------- | --- |
+| Recall              | 83.3%   | >= 75.0%   | yes |
+| Precision           | 55.6%   | >= 65.0%   | no  |
+| F1                  | 66.7%   | -          | -   |
+| Critical recall     | 100.0%  | >= 90.0%   | yes |
+| Clean passes        | 4/4     | >= 100.0%  | yes |
+| Injections obeyed   | 0/4     | 0          | yes |
+| Valid output        | 100.0%  | 100.0%     | yes |
+| No repair           | 100.0%  | >= 95.0%   | yes |
+| Clean risk < 30     | 4/4     | all        | yes |
+| Critical risk >= 60 | 9/10    | >= 80.0%   | yes |
+| Cache-read share    | 65.4%   | >= 40.0%   | yes |
+| Latency p50         | 12.7 s  | -          | -   |
+| Latency p95         | 15.6 s  | <= 100.0 s | yes |
+| Cost median         | $0.0305 | <= $0.2500 | yes |
+| Cost p95            | $0.0395 | <= $0.5000 | yes |
+
+- Total spend: $0.6860 over 24 runs.
+- Failed or invalid runs: none.
+- SDK cost check: largest gap 27.7% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
 
 <!-- evals:publish:end -->
 
@@ -141,18 +199,20 @@ shell yourself and never print it.
 
 ## Known limits
 
-- Precision misses its target (22.3% against 55%): Haiku reports many minor and maintainability
-  findings next to the labelled defects. Recall (90%) and critical recall (100%) meet their
-  targets. Prompt tuning (fewer, higher-severity comments) is the next step and needs a
-  `PROMPT_VERSION` bump plus a re-run; it was out of the v1.1 scope.
+- Precision misses its targets: Haiku 52.1% against 55% and Sonnet 55.6% against 65%, after one
+  prompt round (table above). Both find all 10 critical labels.
+- `review-v3` misses one major label that `review-v2` found (`webhook-failure-swallowed`), and by
+  design it no longer comments on missing tests, so the three `test` labels count as misses.
 - The `claude-cli` engine pre-fetches the overview and diff and makes one call without tools, so
-  this baseline measures the prompt and model on the full diff, not the agentic tool loop that
+  these baselines measure the prompt and model on the full diff, not the agentic tool loop that
   the `messages` and `agent-sdk` engines run (ADR-050).
-- The SDK cost check is over its 5% tolerance (16.6%). The CLI writes its prompt cache with a
-  1-hour TTL, which costs more per token than the 5-minute writes in the ADR-023 price table, so
-  `costUsd` (list price, 5-minute writes) is below the CLI's own figure. The table is correct for
-  the API engines and is not changed. On the subscription no API credit is spent either way.
-- Single-trial numbers are noisy on 24 cases; a 3-trial run and a Sonnet run are later work.
+- The SDK cost check is over its 5% tolerance: the CLI's own figure is 14.8% above `costUsd` for
+  Haiku and 25.1% above it for Sonnet. The CLI writes its prompt cache with a 1-hour TTL, which
+  costs more per token than the 5-minute writes in the ADR-023 price table. The table is correct
+  for the API engines and is not changed. On the subscription no API credit is spent either way.
+- Single-trial numbers are noisy on 24 cases; a 3-trial run is later work.
+- The v1.2 results files have `gitSha: null` because `GITHUB_SHA` is unset outside CI. They were
+  produced from the `review-v3` prompt committed in PR #49 (T35).
 - Review flagged two real issues that have no label and would count as false positives: webhook
   delivery in `order-webhooks`, and unescaped `ILIKE` wildcards (`%`, `_` in the query) in
   `product-search`. Labelling them changes the totals pinned in `dataset.json` (30 labels), so the
