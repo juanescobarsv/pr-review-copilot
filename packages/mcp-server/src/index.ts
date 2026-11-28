@@ -1,2 +1,8 @@
-/** Name of the MCP server mounted by engines (T09 creates the server itself). */
-export const REPO_CONTEXT_SERVER_NAME = "repo-context";
+export {
+  REPO_CONTEXT_SERVER_NAME,
+  createRepoContextServer,
+  type RepoContextServerOptions,
+} from "./server.js";
+export { selectReviewableFiles, type ReviewScope } from "./scope.js";
+export { UNTRUSTED_CLOSE, UNTRUSTED_OPEN, createNonce, wrapUntrusted } from "./untrusted.js";
+export { TOOLS, type ToolContext, type ToolDefinition } from "./tools/registry.js";
