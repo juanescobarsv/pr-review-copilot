@@ -8,6 +8,7 @@ import {
   type ReviewEngineInput,
   type RunEvent,
 } from "@prc/shared";
+import { PROMPT_VERSION } from "@prc/agent/core";
 import { loadDataset, REPO_ROOT } from "./dataset.js";
 import { formatReport, resultsFile, writeSummary } from "./report.js";
 import { engineFactory, fixtureTarget, runEval } from "./runner.js";
@@ -207,6 +208,16 @@ describe("runSuite", () => {
       JSON.parse(await readFile(join(out, "claude-haiku-5-5.partial.json"), "utf8")),
     );
     expect(written).toMatchObject({ synthetic: false, promptVersion: "p1", trials: 2, cases: 1 });
+  });
+
+  it("labels a live run with the engine's PROMPT_VERSION by default", async () => {
+    const out = await mkdtemp(join(tmpdir(), "prc-suite-"));
+    const outcome = await runSuite(liveEnv(out, { EVAL_SUBSET: "full" }), {
+      root: await cleanDataset(1),
+      engineFor: () => fakeLive(0.01),
+      targetFor: fakeTarget,
+    });
+    expect(outcome.summary?.promptVersion).toBe(PROMPT_VERSION);
   });
 
   it("fails a live run whose every attempt was engine_unavailable and writes nothing", async () => {

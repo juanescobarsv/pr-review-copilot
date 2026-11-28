@@ -1,0 +1,166 @@
+name: Evals
+# The only workflow allowed to call the Anthropic API (docs/plan.md). See docs/evals.md.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      subset:
+        description: Cases to run live
+        type: choice
+        options: [smoke, full]
+        default: smoke
+      model:
+        description: Model to run live
+        type: choice
+        options: [claude-haiku-5-5, claude-sonnet-5-5]
+        default: claude-haiku-5-5
+permissions:
+  contents: read
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  replay:
+    name: replay gate (no API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Deterministic and free: replays recorded runs with the replay engine and the fixture adapter.
+    env:
+      EVAL_ENGINE: replay
+      EVAL_SUBSET: smoke
+      EVAL_MODEL: claude-haiku-5-5
+    steps:
+      # Results stay in the runner temp dir (the suite only writes under the repo or TMPDIR).
+      - name: Temp dirs
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "EVAL_OUT_DIR=$RUNNER_TEMP/evals-replay" >> "$GITHUB_ENV"
+          echo "EVAL_RESULTS_DIR=$RUNNER_TEMP/evals-replay" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Pick recordings
+        run: |
+          if [ -d evals/results/v1/recordings ]; then
+            echo "EVAL_RECORDINGS_DIR=evals/results/v1/recordings" >> "$GITHUB_ENV"
+          fi
+      - run: pnpm evals
+      - run: pnpm evals:gate
+        env: { EVAL_GATE_MODE: replay }
+
+  live:
+    name: live evals (needs ANTHROPIC_API_KEY_DEMO)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # A boolean only; the key itself is passed to the eval steps alone.
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY_DEMO != '' }}
+      EVAL_ENGINE: messages
+      EVAL_MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
+    steps:
+      - name: Skip without the API key secret
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice title=Live evals skipped::The ANTHROPIC_API_KEY_DEMO secret is not set, so no model was called. The replay gate still ran."
+      - name: Temp dirs
+        if: env.HAS_KEY == 'true'
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "EVAL_OUT_DIR=$RUNNER_TEMP/evals-live" >> "$GITHUB_ENV"
+          echo "EVAL_RESULTS_DIR=$RUNNER_TEMP/evals-live" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true'
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - if: env.HAS_KEY == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: env.HAS_KEY == 'true'
+        run: pnpm build
+      - name: Decide whether the full suite runs
+        id: scope
+        if: env.HAS_KEY == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          INPUT_SUBSET: ${{ inputs.subset }}
+        run: |
+          full=false
+          base=""
+          case "$EVENT" in
+            pull_request) base="origin/$BASE_REF" ;;
+            push) base="$BEFORE" ;;
+            workflow_dispatch) if [ "$INPUT_SUBSET" = "full" ]; then full=true; fi ;;
+          esac
+          if [ -n "$base" ] && git diff --name-only "$base"...HEAD \
+            | grep -qE '^(packages/(agent|mcp-server|evals)/|evals/dataset/)'; then
+            full=true
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+      - name: Smoke subset
+        if: env.HAS_KEY == 'true'
+        env:
+          ANTHROPIC_API_KEY_DEMO: ${{ secrets.ANTHROPIC_API_KEY_DEMO }}
+          EVAL_SUBSET: smoke
+          EVAL_MAX_USD: "0.50"
+          EVAL_CONCURRENCY: "2"
+        run: pnpm evals
+      - name: Gate smoke
+        id: gate_smoke
+        if: env.HAS_KEY == 'true'
+        env: { EVAL_SUBSET: smoke }
+        run: pnpm evals:gate
+      - name: Smoke subset (automatic re-run)
+        if: env.HAS_KEY == 'true' && steps.gate_smoke.outputs.verdict == 'rerun'
+        env:
+          ANTHROPIC_API_KEY_DEMO: ${{ secrets.ANTHROPIC_API_KEY_DEMO }}
+          EVAL_SUBSET: smoke
+          EVAL_MAX_USD: "0.50"
+          EVAL_CONCURRENCY: "2"
+        run: pnpm evals
+      - name: Gate smoke (after re-run)
+        if: env.HAS_KEY == 'true' && steps.gate_smoke.outputs.verdict == 'rerun'
+        env:
+          EVAL_SUBSET: smoke
+          EVAL_GATE_ATTEMPT: "2"
+        run: pnpm evals:gate
+      - name: Full suite
+        if: env.HAS_KEY == 'true' && steps.scope.outputs.full == 'true'
+        env:
+          ANTHROPIC_API_KEY_DEMO: ${{ secrets.ANTHROPIC_API_KEY_DEMO }}
+          EVAL_SUBSET: full
+          EVAL_MAX_USD: ${{ inputs.model == 'claude-sonnet-5-5' && '3.00' || '1.50' }}
+        run: pnpm evals
+      - name: Gate full
+        id: gate_full
+        if: env.HAS_KEY == 'true' && steps.scope.outputs.full == 'true'
+        env: { EVAL_SUBSET: full }
+        run: pnpm evals:gate
+      - name: Full suite (automatic re-run)
+        if: env.HAS_KEY == 'true' && steps.gate_full.outputs.verdict == 'rerun'
+        env:
+          ANTHROPIC_API_KEY_DEMO: ${{ secrets.ANTHROPIC_API_KEY_DEMO }}
+          EVAL_SUBSET: full
+          EVAL_MAX_USD: ${{ inputs.model == 'claude-sonnet-5-5' && '3.00' || '1.50' }}
+        run: pnpm evals
+      - name: Gate full (after re-run)
+        if: env.HAS_KEY == 'true' && steps.gate_full.outputs.verdict == 'rerun'
+        env:
+          EVAL_SUBSET: full
+          EVAL_GATE_ATTEMPT: "2"
+        run: pnpm evals:gate
+      - uses: actions/upload-artifact@v4
+        if: always() && env.HAS_KEY == 'true'
+        with:
+          name: eval-results
+          path: ${{ runner.temp }}/evals-live
+          if-no-files-found: ignore
+          retention-days: 30

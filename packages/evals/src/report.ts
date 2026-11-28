@@ -57,17 +57,25 @@ const usd = (x: number) => `$${x.toFixed(4)}`;
 const ms = (x: number) => `${(x / 1000).toFixed(1)} s`;
 const frac = (c: EvalCount) => `${c.count}/${c.total}`;
 /** `null`: no target, or nothing to measure (an empty "x of y" row). */
-type Verdict = boolean | null;
-const mark = (ok: Verdict) => (ok === null ? "-" : ok ? "yes" : "no");
+export type Verdict = boolean | null;
+export const mark = (ok: Verdict) => (ok === null ? "-" : ok ? "yes" : "no");
 /** Applies `test` to the row's share, or returns null when the row is empty. */
 const onShare = (c: EvalCount, test: (share: number) => boolean): Verdict =>
   c.total === 0 ? null : test(c.count / c.total);
 
+/** One row of the PRD success table: formatted value and target, and whether the target is met. */
+export interface ReportRow {
+  name: string;
+  value: string;
+  target: string;
+  met: Verdict;
+}
+
 /**
- * Plain-text table of one summary against the PRD targets, for the console. Every number comes
- * from the summary; nothing is estimated.
+ * Every row of the PRD success table for one summary, shared by the console report and
+ * `docs/evals.md`. Every number comes from the summary; nothing is estimated.
  */
-export function formatReport(summary: EvalRunSummary): string {
+export function reportRows(summary: EvalRunSummary): ReportRow[] {
   const m = summary.metrics;
   const t = EVAL_TARGETS[summary.model];
   const g = EVAL_GLOBAL_TARGETS;
@@ -138,6 +146,11 @@ export function formatReport(summary: EvalRunSummary): string {
     ],
     ["Cost p95", usd(m.costP95Usd), `<= ${usd(t.costP95MaxUsd)}`, m.costP95Usd <= t.costP95MaxUsd],
   ];
+  return rows.map(([name, value, target, met]) => ({ name, value, target, met }));
+}
+
+/** Plain-text table of one summary against the PRD targets, for the console. */
+export function formatReport(summary: EvalRunSummary): string {
   const header = [
     `${summary.model} on dataset ${summary.datasetVersion} (${summary.engine} engine, prompt ${summary.promptVersion})`,
     `${summary.cases} cases x ${summary.trials} trial(s)${summary.synthetic ? ", SYNTHETIC: not a score" : ""}`,
@@ -148,6 +161,6 @@ export function formatReport(summary: EvalRunSummary): string {
     ...header,
     "",
     line(["Metric", "Value", "Target", "Met"]),
-    ...rows.map(([name, value, target, ok]) => line([name, value, target, mark(ok)])),
+    ...reportRows(summary).map((r) => line([r.name, r.value, r.target, mark(r.met)])),
   ].join("\n");
 }

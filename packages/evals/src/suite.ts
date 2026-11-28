@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { EngineKind, ModelId, Secret } from "@prc/shared";
+import { PROMPT_VERSION } from "@prc/agent/core";
 import { DatasetVersion, EvalSubset, loadDataset, REPO_ROOT } from "./dataset.js";
 import { formatReport, resultsFile, writeSummary } from "./report.js";
 import {
@@ -27,6 +28,7 @@ export const EvalEnv = z.object({
   EVAL_MAX_USD: z.coerce.number().positive().max(20).default(0.5),
   EVAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(4),
   EVAL_DATASET: DatasetVersion.default("v1"),
+  /** Defaults to the engine's `PROMPT_VERSION` for live runs and `replay` for replay. */
   EVAL_PROMPT_VERSION: z
     .string()
     .regex(/^[\w.-]{1,100}$/)
@@ -138,7 +140,9 @@ export async function runSuite(
     engineFor: engineFactory(env.EVAL_ENGINE, resolve(root, env.EVAL_RECORDINGS_DIR)),
     targetFor: (c) => fixtureTarget(dataset.dir, c.id),
     datasetVersion: dataset.version,
-    promptVersion: env.EVAL_PROMPT_VERSION ?? (live ? "unversioned" : "replay"),
+    // Live runs are labelled with the engine's prompt version unless overridden; `evals:publish`
+    // refuses results whose version is not the current PROMPT_VERSION.
+    promptVersion: env.EVAL_PROMPT_VERSION ?? (live ? PROMPT_VERSION : "replay"),
     maxUsd: env.EVAL_MAX_USD,
     concurrency: env.EVAL_CONCURRENCY,
     apiKey: live && key !== undefined ? new Secret(key) : undefined,
