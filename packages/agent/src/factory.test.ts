@@ -14,14 +14,13 @@ import { sampleRecording } from "./testing/fixtures.js";
 
 const deps = { github: failingGitHubPort() };
 
-async function collect(kind: "agent-sdk" | "messages" | "replay"): Promise<RunEvent[]> {
+async function collect(kind: "agent-sdk" | "replay"): Promise<RunEvent[]> {
   const out: RunEvent[] = [];
   for await (const e of createEngine(kind).run(contractInput(), deps)) out.push(e);
   return out;
 }
 
 engineContract("agent-sdk stub", () => createEngine("agent-sdk"));
-engineContract("messages stub", () => createEngine("messages"));
 engineContract("factory replay", () => createEngine("replay", { recording: sampleRecording() }));
 
 describe("createEngine", () => {
@@ -32,7 +31,7 @@ describe("createEngine", () => {
     expect(createEngine("replay", { recording: sampleRecording() })).toBeInstanceOf(ReplayEngine);
   });
 
-  it.each(["agent-sdk", "messages"] as const)(
+  it.each(["agent-sdk"] as const)(
     "the %s stub yields exactly one failed engine_unavailable run.finished",
     async (kind) => {
       const events = await collect(kind);
