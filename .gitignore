@@ -56,3 +56,6 @@ next-env.d.ts
 
 # build output
 /packages/*/dist/
+
+.claude/worktrees/
+.claude/agent-memory/

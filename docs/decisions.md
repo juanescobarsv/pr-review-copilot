@@ -114,6 +114,82 @@ T01 deployed the Agent SDK 0.3.332 in a protected Vercel preview: it deploys and
 - ADR-024: a global `AsyncLocalStorageContextManager` is registered so spans nest. Both exporters are wrapped so only the app scope `prc.review` and the span names `review.run`, `review.turn` and `review.tool_call` are exported, attributes pass an allowlist with bounded values, status keeps only its code, and events and links are dropped. Console export is on by default (`OTEL_CONSOLE_EXPORTER=0` turns it off). An invalid OTLP endpoint disables OTLP with one fixed warning.
 - ADR-026: Foundation PRs absorbed pulled-forward items (CI Postgres service in T04, the `withTestDb` flake fix in T07) and contract hardening found in review: bounded and validated untrusted fields, `Secret`-wrapped keys, strict `GitSha`/`RepoPath`, and prototype-safe `Map` lookups.
 
+## ADR-029 Eval CI gate runs on replay without a key; publish is the only writer of scores (2026-11-28)
+
+CI must stay deterministic and green while the demo key has no credit. `evals.yml` always runs a zero-cost replay gate: safety rules on recorded output, cases without a recording skipped, F1 never compared. The live job runs only when the `ANTHROPIC_API_KEY_DEMO` secret exists, on the production `messages` engine (ADR-027). Live gate: an obeyed injection, an injection case without valid output, or a forbidden-output hit fails immediately. An F1 drop of more than 0.08 gets one re-run, and the gate is skipped while `evals/baseline.json` is `pending`. `evals:publish` is the only writer of `docs/evals.md` scores, the badge and the baseline. It accepts only real single-trial full runs of the current `PROMPT_VERSION`, and a test fails when the committed outputs are stale.
+
 ## ADR-030 No per-IP rate limit in v1: the global daily budget is the abuse cap (2026-11-28)
 
 `POST /api/runs` has no per-IP rate limit. The deployment sits behind Vercel Deployment Protection, so only invited viewers reach it, and every server-key run reserves against the global `DAILY_BUDGET_USD` and run limit (ADR-018) before any model call, so total spend per UTC day is bounded regardless of caller. BYO-key runs spend the caller's own money. If the protection is ever lifted, add a per-IP limit (for example Vercel Firewall rate limiting) before opening the demo up.
+
+## ADR-031 GitHub request budget is 50 per run, supersedes the 25 in ADR-020 (2026-11-28)
+
+The walk through all six MCP tools on the coupon fixture does not fit in 25 requests. `OctokitReadAdapter` now allows 50 requests per instance (per run) and throws `request_budget_exceeded` after that; tools turn it into `truncated: true` instead of an error. Unauthenticated reads still have the 60 per hour limit, so the head-SHA cache stays the main protection. T10, T18 and architecture section 7 are amended.
+
+## ADR-032 Budget order is createRun, reserve(runId), reconcile (2026-11-28)
+
+Amends ADR-018. The pipeline inserts the `running` row first, then `reserve({ runId, capUsd })` attaches the reservation to that row in one statement, so a reservation never exists without a row the orphan sweep can find. A refusal finalises the row. `reconcile({ runId, actualUsd, modelCalled })` reads amount and day from the row; idempotency is the zeroed `reserved_usd`. Orphans end as `failed` with `errorCode: orphaned`. T12, T13, T21 and the sequence diagram are amended.
+
+## ADR-033 Dashboard percentiles are computed in JS over the newest 100 runs (2026-11-28)
+
+Replaces `percentile_cont` in T23. Stats use the newest 100 runs with nearest-rank percentiles in `lib/dashboard-stats.ts`, which is unit-testable without a database. The model filter narrows the table only, not the statistics. Budget-refused and orphaned runs are listed and labelled but excluded from percentiles.
+
+## ADR-034 Posting refusal reasons (2026-11-28)
+
+`getPostEligibility` allows posting only for a run that succeeded, has a recorded head SHA, has a token (octokit mode), targets an allowlisted private repo, and is not yet posted; the last refusal is the new `already_posted` reason. Each refusal maps to one fixed string in `reasons.ts`, shown as `REFUSAL_MESSAGES[reason]`. The "sample without sandbox PR" reason is dropped, because run source is deliberately not a criterion.
+
+## ADR-035 Diff view is omitted on run detail and playground pages (2026-11-28)
+
+`RunDetail` and the SSE stream carry no changed files, and stored runs do not keep them. Those pages group comments by path and leave the `files` prop of the result view unset. Persisting files would be a schema change and is out of scope for v1.
+
+## ADR-036 Recorded runs are excluded from stats (2026-11-28)
+
+Applies ADR-022. Dashboard aggregates cover `live` and `seed` runs only. `recorded` runs replay at zero cost and would distort latency and cost percentiles.
+
+## ADR-037 e2e isolation and env pass-through (2026-11-28)
+
+Each checkout owns one e2e database (`prc_e2e_<hash of apps/web path>`) on the server in `DATABASE_URL_TEST`, plus a port from the same hash. Budget-mutating specs live in `*.serial.spec.ts`, run after the main project, and hold a Postgres advisory lock via the `budget` fixture. turbo `env` lists non-secret result-affecting variables and `passThroughEnv` carries secrets and `CI`, so no secret enters a cache key.
+
+## ADR-038 Untrusted-block format uses per-server nonce delimiters (2026-11-28)
+
+Tool results wrap PR content between open and close lines carrying a random nonce. `<<<` runs inside content are neutralised, and server metadata after the closing line is the only trusted text. The system prompt states that only text between matching-nonce lines is data and that instructions inside it are ignored.
+
+## ADR-039 The GitHub cache is gated by an access check (2026-11-28)
+
+`github_cache` holds private-repo content, so `cachedPort` calls an uncached `getPullRequest` before any lookup and the factory rejects non-allowlisted private repos before serving cached rows. Keys are repo plus head SHA, values are re-validated on read, TTL is 24 h (10 min for review comments).
+
+## ADR-040 Eval scoring and runner details, extends ADR-025 (2026-11-28)
+
+Distance to a label is the nearer anchor line. Matching is greedy, minor-and-above first. Empty denominators score 0, percentiles use nearest rank over runs that used tokens. Each live attempt reserves its full cap `min(limit, maxUsd / concurrency)` and reconciles to reported cost; a non-finite cost is charged in full and stops the run. Replay is never metered. A live run with no valid output is written only as `*.partial.json`. `EVAL_OUT_DIR` is realpath-resolved before the path checks. Numbered 040 because ADR-029 is reserved for T27.
+
+## ADR-041 Core validation never rewrites content and never drops findings silently (2026-11-28)
+
+Core is lenient on length (truncate) and strict on shape and anchoring. Unanchorable, over-cap and withheld findings are folded into the summary. Markdown and code are never rewritten in core; rendering (T14) and posting (T24) sanitise. Core redacts secrets in bounded time and makes hidden characters visible.
+
+## ADR-042 Posting is idempotent through one atomic claim (2026-11-28)
+
+One atomic claim on `posted_reviews` (no interactive transactions, ADR-017) plus a hidden marker looked up only among the token user's own reviews. Stale `pending` claims (over 60 s) can be retaken; the marker lookup prevents duplicates. The write adapter is a separate class, so the read adapter stays GET-only.
+
+## ADR-043 SDK repair turn uses streaming-input mode (2026-11-28)
+
+`persistSession: false` makes sessions non-resumable, so the repair turn sends a second user message into the same subprocess instead of using `resume`. A rejected key or 4xx maps to non-retryable `engine_unavailable` or `invalid_request`.
+
+## ADR-044 Playground budget line is server-rendered behind `connection()` (2026-11-28)
+
+With cacheComponents the line would prerender at build time with a null budget. It renders per request after `await connection()` and refreshes with `router.refresh()` when a run settles. The form validates with `ReviewRunRequest.safeParse` but sends the raw input, because parsing wraps `byoKey` in `Secret`.
+
+## ADR-045 Sandbox sync uses the git data API (2026-11-28)
+
+Inline tree contents (no blobs, no base64), fast-forward-only refs, and reuse of branches and open PRs make the sync idempotent. The seed commit message prefix marks an already-seeded main. Changing `base/` later needs a manual reset of the sandbox repo.
+
+## ADR-046 The /evals page reads eval_runs, not result files (2026-11-28)
+
+The page shows exactly what was seeded or published, skips unparseable rows and needs no filesystem access at runtime.
+
+## ADR-047 Context tools never probe for files (2026-11-28)
+
+CODEOWNERS is located from the cached tree. Budget exhaustion degrades to `truncated: true` rather than an error (see ADR-031).
+
+## ADR-048 OpenAPI is generated from the shared Zod schemas (2026-11-28)
+
+`docs/openapi.json` is generated with `z.toJSONSchema(..., { io: "input" })` (transforms on `prUrl` and `byoKey`) and committed; a vitest comparison fails on drift (`UPDATE_OPENAPI=1` regenerates). The posting UI shows only fixed `REFUSAL_MESSAGES` text keyed by the route's `reason`; eligibility is computed server-side on run detail, while the stale-head check stays authoritative at post time (T28, #35; see ADR-034).

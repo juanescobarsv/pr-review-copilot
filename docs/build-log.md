@@ -34,3 +34,41 @@ Gate per PR: CI (verify + GitGuardian) -> e2e-verifier (UI PRs) -> code-reviewer
 
 - Blockers raised to the owner: demo Anthropic key has no credit; `GITHUB_TOKEN` missing; PR #5 needs closing (`gh pr close` denied by settings); GitGuardian incident for the CI test password needs resolving as false positive.
 - Tooling: `gh pr merge` deny removed from global settings by the owner; the guard still limits merges to the personal folder. Agent worktrees are detached before `gh pr merge --delete-branch` so remote branches get deleted.
+
+## 2026-11-28 Stage B, phase 3: Waves 1-3 and harden (PRs #11-#34)
+
+### Wave 1
+
+- #11 T08 seed, e2e harness, CI: 12 seeded runs and 2 synthetic eval runs; per-checkout e2e database and port; turbo strict env passes `REVIEW_ENGINE` and friends; CI runs migrate, seed and e2e on the replay engine (ADR-037).
+- #12 T12 budget guard: atomic reserve and reconcile, reservation attached to the run row, race-tested on real Postgres (ADR-032).
+- #13 T14 review result components: gauge, diff view with inline comments, safe markdown, selection, `PostReviewPanel` stub.
+- #15 T13 run store, spans, SSE encoding: OTel span decorator and `withRecording`; 18 new tests (5 DB-backed).
+- #16 T09 MCP server core and three PR tools: untrusted wrapper with nonce delimiters, path guard, review scope selection; 57 tests (ADR-038).
+- #17 T10 Octokit read adapter, cache, port factory: access check before cache (ADR-039), hostile-name filtering; request budget later raised to 50 (ADR-031).
+
+### Wave 2
+
+- #19 T15 eval scoring and runner: deterministic matcher, injection and clean rules, concurrent runner with reserve-then-reconcile spend bound; proven on the coupon case at zero cost, 107 tests, no published numbers (ADR-040).
+- #20 T16 dataset v1 part A and `evals:validate`: 12 defect PRs, 19 labels; dataset at 13/24 PRs, 22/30 labels.
+- #21 T11 engine core: prompt, validation, repair; consumers pass `collectSecretValues(files)` as `secretValues` (ADR-041).
+- #22 T22 client stream and trace components: reuses the Node-free SSE module via `lib/run-stream/sse.ts`.
+- #23 T23 dashboard: stats in `lib/dashboard-stats.ts`, unit-tested (ADR-033, ADR-036).
+- #24 T21 run pipeline and `POST /api/runs`: createRun, reserve, engine decoupled from the SSE reader by a bounded buffer; no new dependencies (ADR-032).
+- #25 T18 MCP context tools and stdio entry: coverage gate; budget exhaustion degrades to `truncated: true` (ADR-047).
+- #26 T17 dataset part B and sandbox sync: 11 cases, totals verified by the validator; live sync deferred until `GITHUB_TOKEN` and repo creation are approved (ADR-045).
+- #27 T20 Messages API engine: production engine per ADR-027.
+- #29 T19 Agent SDK engine adapter: tested with a mocked `query`, 80% coverage threshold (ADR-043).
+
+### Wave 3
+
+- #28 T24 posting server: eligibility, payload neutralisation, write adapters, atomic-claim post service, post route (ADR-034, ADR-042).
+- #30 T25 playground page and e2e flow 1: shared-schema form validation; no new dependencies (ADR-044).
+- #31 test: the T20 messages test now asserts the full `TOOL_ALLOWLIST` after T18 registered three more tools (main had gone red).
+- #32 T26 run detail and `/evals` pages with e2e flow 3: fixture baseline shows the synthetic banner until T27 results land (ADR-035, ADR-046).
+- #33 test: markdown fuzz timing thresholds de-flaked on CI.
+- #35 T28 posting UI, e2e flow 2 and OpenAPI: `PostReviewPanel` against the post route with fixed refusal messages, 3 new Playwright tests, generated `docs/openapi.json` with a stale check, same-origin check fixed for the loopback host (ADR-029).
+- #36 T27 eval gate, live workflow, badge, publish, record: replay gate plus a live evals workflow that skips cleanly without the key secret; `evals:gate`, `publish`, `record`; `docs/evals.md` runbook. Live baseline PENDING (no API credit), spend $0.00.
+
+### Harden
+
+- #34 run settlement, messages engine, SDK tool policy: server key checked before createRun/reserve; setup failures release the reservation once; a crash after PR load charges the cap; explicit `disallowedTools`; unparseable 429 maps to client `rate_limited`; ADR-030 recorded.

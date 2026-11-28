@@ -77,12 +77,13 @@ sequenceDiagram
   participant A as Anthropic API
   B->>R: POST /api/runs (prUrl or sampleId, model, keySource)
   R->>R: Zod parse, parsePullRequestUrl
-  R->>G: reserve per-run cap (server key only)
+  R->>D: createRun, insert review_runs (running)
+  R->>G: reserve(runId) per-run cap (server key only)
   G->>D: atomic conditional upsert on daily_budget
   alt budget exhausted
+    R->>D: finalise running row
     R-->>B: 429 budget_exceeded, offer BYO key
   else reserved
-    R->>D: insert review_runs (running)
     R-->>B: SSE run.started
     R->>H: getPullRequest, listChangedFiles (cached by head SHA)
     R-->>B: SSE pr.loaded
@@ -189,7 +190,7 @@ The driver is chosen by host: `neon-http` on Neon, `node-postgres` for Docker Co
 - **Fallbacks behind the same interface:** Vercel Sandbox per review (B) was not tested and stays unplanned. `REVIEW_ENGINE` selects the engine per environment (`agent-sdk` for local, CI and evals; `messages` for Vercel). T20 (fallback runtime) is therefore required: implement `engines/messages.ts` as a full tool loop over the same MCP tool handlers and `ReviewResult` validation, and T27 measures published eval numbers on the `messages` engine as well as on the Agent SDK engine.
 - **Next.js 16.4.6.** Read `apps/web/AGENTS.md` and the guides in `apps/web/node_modules/next/dist/docs/` before writing Next code. Checked there for this design: `cacheComponents: true` is on, so route segment configs `runtime`, `dynamic`, `revalidate` and `fetchCache` must not be exported (Node.js is the only runtime, which is what agent routes need); uncached database reads in Server Components sit under `<Suspense>`; `use cache` cannot be placed directly in a route handler body; `params` and `searchParams` are Promises; `LayoutProps` and `PageProps` need `next typegen` (already in `pnpm typecheck`); OpenTelemetry starts from `src/instrumentation.ts`; post-response work uses `after()` from `next/server`.
 - **Environment** (validated in `apps/web/src/lib/env.ts`): `DATABASE_URL`; `ANTHROPIC_API_KEY_DEMO` (passed to the engine as the model key); `DAILY_BUDGET_USD` (3); `DAILY_RUN_LIMIT` (40); `PER_RUN_CAP_USD` (0.75); `REVIEW_ENGINE` (`agent-sdk` default for local and CI, `messages` on Vercel, `replay`); `GITHUB_ADAPTER` (`octokit` default, `fixture`); `GITHUB_TOKEN` (optional); `GITHUB_POST_ALLOWLIST` (comma-separated `owner/repo`, empty by default); `OTEL_EXPORTER_OTLP_ENDPOINT` (optional); `DATABASE_URL_TEST` (tests only).
-- **Without `GITHUB_TOKEN`** (current state, ADR-020): seeded samples run on the fixture adapter, public PRs are read unauthenticated (60 requests per hour, hence the head-SHA cache and the 25-request cap per review), and posting is disabled with a visible reason.
+- **Without `GITHUB_TOKEN`** (current state, ADR-020): seeded samples run on the fixture adapter, public PRs are read unauthenticated (60 requests per hour, hence the head-SHA cache and the 50-request cap per review, ADR-031), and posting is disabled with a visible reason.
 - **Observability.** `withRunSpans` turns `RunEvent`s into `review.run` > `review.turn` > `review.tool_call` spans with model, token, cache and cost attributes from an allowlist; the exporter is the console unless an OTLP endpoint is set (ADR-024).
 
 ## 8. Test seams

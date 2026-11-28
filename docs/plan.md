@@ -250,7 +250,7 @@ flowchart LR
 - **Touches:** `packages/mcp-server/src/github/{octokit.ts,cache.ts,index.ts}`, `apps/web/src/server/github/{factory.ts,db-cache-store.ts}`.
 - **Acceptance:**
   - `OctokitReadAdapter` implements `GitHubReadPort`, works without a token for public repos, parses responses with Zod and maps 404, 403, rate limit (with `resetAt`), 422 and network failures to `GitHubError`.
-  - The adapter refuses any non-GET request (hook test) and throws `request_budget_exceeded` after 25 requests per instance.
+  - The adapter refuses any non-GET request (hook test) and throws `request_budget_exceeded` after 50 requests per instance (ADR-031).
   - `cachedPort(port, store)` caches by owner, repo, head SHA and call key; a second review of the same head SHA makes no GitHub request except `getPullRequest` (counting fake).
   - `getGitHubReadPort(target)` returns the fixture adapter for samples or when `GITHUB_ADAPTER=fixture`, else the cached Octokit adapter, passing the token only if `GITHUB_TOKEN` is set; private repos outside `GITHUB_POST_ALLOWLIST` are rejected as `forbidden`.
   - No test touches the network.
@@ -273,8 +273,8 @@ flowchart LR
 - **Owner:** implementer. **Wave:** 1. **Deps:** T04. **Est.:** about 330 lines (150 src, 180 test).
 - **Touches:** `apps/web/src/server/budget/**`.
 - **Acceptance:**
-  - `reserve(capUsd)` is one atomic SQL statement that increments `reserved_usd` and `runs` only if `spent_usd + reserved_usd + capUsd <= DAILY_BUDGET_USD` and `runs < DAILY_RUN_LIMIT`; otherwise it returns `budget_exceeded` with `resetAt` (next UTC midnight).
-  - `reconcile({ day, reservedUsd, actualUsd, modelCalled })` releases the reservation and adds the actual cost; a run that made no model call also returns its run slot.
+  - `reserve({ runId, capUsd })` attaches to an existing run row (ADR-032) and is one atomic SQL statement that increments `reserved_usd` and `runs` only if `spent_usd + reserved_usd + capUsd <= DAILY_BUDGET_USD` and `runs < DAILY_RUN_LIMIT`; otherwise it returns `budget_exceeded` with `resetAt` (next UTC midnight).
+  - `reconcile({ runId, actualUsd, modelCalled })` reads amount and day from the run row, is idempotent via the zeroed `reserved_usd`, and releases the reservation and adds the actual cost; a run that made no model call also returns its run slot.
   - Against real Postgres, 20 concurrent `reserve` calls with a $3 budget and a $0.75 cap yield exactly 4 successes; reserve followed by reconcile leaves `reserved_usd = 0`.
   - Runs still `running` after 10 minutes are settled at their reserved amount by the next `reserve` (single statement) and marked `failed` with `orphaned`.
   - `getBudgetStatus()` returns spent, reserved, remaining, runs and `resetAt`.
@@ -285,7 +285,7 @@ flowchart LR
 - **Owner:** implementer. **Wave:** 1. **Deps:** T04, T07. **Est.:** about 400 lines (240 src, 160 test).
 - **Touches:** `apps/web/src/server/run/{store.ts,spans.ts,sse.ts}` and tests.
 - **Acceptance:**
-  - `createRun(input)` inserts a `running` row with its reservation; `withRecording(events, runId)` passes events through and, on the terminal event, stores status, tokens (including cache reads and writes), cost, SDK cost, latency, `first_event_ms`, turns, error code, comments and tool calls before forwarding it; tested with `withTestDb()` and the coupon recording.
+  - `createRun(input)` inserts a `running` row (the reservation attaches to it afterwards, ADR-032); `withRecording(events, runId)` passes events through and, on the terminal event, stores status, tokens (including cache reads and writes), cost, SDK cost, latency, `first_event_ms`, turns, error code, comments and tool calls before forwarding it; tested with `withTestDb()` and the coupon recording.
   - `getRunDetail(id)` returns a Zod-valid `RunDetail` (run, comments, ordered tool calls, post status) or `null`.
   - `withRunSpans(events, tracer)` emits `review.run`, `review.turn` and `review.tool_call` spans with model, token, cache and cost attributes; an allowlist test proves that no tool input or output text, prompt text or key material becomes an attribute.
   - `toSseStream(events)` produces a `text/event-stream` body with one `data:` JSON line per event and a heartbeat comment every 15 s; cancelling the stream aborts the source iterator.
@@ -342,7 +342,7 @@ flowchart LR
 - **Touches:** `packages/mcp-server/src/tools/{find-related-files.ts,get-ownership.ts,get-past-review-comments.ts,registry.ts}`, `packages/mcp-server/src/stdio.ts`, `packages/mcp-server/vitest.config.ts`.
 - **Acceptance:**
   - `find_related_files` (`kinds` imports, tests, coChanged; `limit` 1-20 default 8) returns `{ path, relation, reason }[]`; `get_ownership` (1-10 paths) returns CODEOWNERS matches and top recent committers; `get_past_review_comments` (`paths` <= 10, `limit` 1-30 default 15) returns bodies <= 500 chars; all three are wrapped as untrusted and path-guarded.
-  - A walk through all six tools on the coupon fixture stays within 25 GitHub requests (counting fake); tools return `truncated: true` instead of exceeding the request budget.
+  - A walk through all six tools on the coupon fixture stays within 50 GitHub requests (ADR-031) (counting fake); tools return `truncated: true` instead of exceeding the request budget.
   - `pnpm --filter @prc/mcp-server start -- --pr <url>` serves the same server over stdio (`--fixture <dir>` for fixtures, Octokit otherwise) and opens no network listener (test).
   - Package coverage >= 80% is enforced.
 - **Flows/evals:** flow 1 tool trace (`get_past_review_comments` in the demo); eval recall.
@@ -374,7 +374,7 @@ flowchart LR
 - **Touches:** `apps/web/src/server/run/{run-review.ts,resolve-target.ts}`, `apps/web/src/app/api/runs/route.ts`, `apps/web/next.config.ts` (only the settings T01 documented).
 - **Acceptance:**
   - The body is parsed with `ReviewRunRequest`; invalid input returns 400 `ApiError` with the Zod issues; an exhausted budget returns 429 `budget_exceeded` with `resetAt` before any GitHub or model call.
-  - Live server-key runs: reserve, create the run, emit `run.started`, load the PR through `GitHubReadPort`, emit `pr.loaded`, run the engine from `createEngine(REVIEW_ENGINE)` through `withRunSpans`, `withRecording` and `toSseStream`, then reconcile. GitHub errors end the run as `failed` with a typed code, zero model calls and the reservation released.
+  - Live server-key runs: createRun, `reserve(runId)` (a refusal finalises the row), emit `run.started`, load the PR through `GitHubReadPort`, emit `pr.loaded`, run the engine from `createEngine(REVIEW_ENGINE)` through `withRunSpans`, `withRecording` and `toSseStream`, then reconcile. GitHub errors end the run as `failed` with a typed code, zero model calls and the reservation released.
   - BYO runs skip the budget and are stored with `key_source = byo`; the key is absent from database rows, events, logs and spans (a test searches captured output for the key).
   - Recorded mode replays the sample's recording at zero cost with `source = recorded`. With `REVIEW_ENGINE=replay`, live requests replay the recording but go through reserve and reconcile with the recorded cost.
   - A client disconnect aborts the engine and stores `cancelled`, with persistence and reconcile finishing inside `after()`; the pipeline also enforces the cost cap from cumulative `usage` events.
@@ -398,7 +398,7 @@ flowchart LR
 - **Touches:** `apps/web/src/app/page.tsx`, `apps/web/src/app/_dashboard/**`, `apps/web/src/server/queries/dashboard.ts`, `apps/web/e2e/home.spec.ts`.
 - **Acceptance:**
   - A runs table shows model, status, source label, risk, tokens, cache-read share, cost and latency, links each row to `/runs/[id]` and filters by model through `searchParams`.
-  - p50 and p95 latency and cost-per-review charts are inline SVG (no chart dependency) next to a Haiku-vs-Sonnet comparison; aggregates use `percentile_cont` over `live` and `seed` runs and exclude `recorded` runs.
+  - p50 and p95 latency and cost-per-review charts are inline SVG (no chart dependency) next to a Haiku-vs-Sonnet comparison; aggregates are computed in JS (nearest-rank percentiles over the newest 100 `live` and `seed` runs, ADR-033) and exclude `recorded` runs.
   - Queries are tested with `withTestDb()` on seed data; reads sit under `<Suspense>` with a skeleton.
   - e2e segment: the 12 seed-labelled rows render, filtering by model narrows the table, a row links to its run.
 - **Flows/evals:** flow 3 (first half).
