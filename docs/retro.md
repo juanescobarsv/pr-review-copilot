@@ -69,3 +69,10 @@ The cmux browser, with the pane visible, loaded the form on both builds: cold lo
 **Decision.** No code change. A normal browser tab paints, and a background tab reveals the content as soon as it paints, so users are not affected. Removing the Suspense boundary would trade streaming for a workaround that only helps non-painting webviews.
 
 **Rule.** Before driving a page with `cmux browser`, keep its pane visible (for example `cmux browser <surface> focus-webview`). If a Suspense fallback is stuck, check `typeof $RT` in `eval` first: `"undefined"` means rAF has not fired.
+
+## v1.2 retro (2026-11-28)
+
+- Worked: clicking every route in a fresh clone found a real UX defect (T34) that CI could not, and a 3-case false-positive sample was enough to design a prompt change that more than doubled precision.
+- Cost of the precision gain: recall fell by two labels, one of them major. Next round should target missed bugs without reopening the minor-comment flood.
+- Learned: React 19.3 batches streamed Suspense reveals, so a non-painting webview stays on its fallback and Lighthouse mobile stretches data-dependent LCP.
+- Mistakes: `git commit -a` swept two uncommitted owner files into T33 (stage by name); the e2e count in T37 came from a branch cut before T36 merged (count on `main`); the documented eval command could not complete a sequential run (run the documented command verbatim before publishing it).

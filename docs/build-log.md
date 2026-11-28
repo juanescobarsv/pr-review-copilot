@@ -110,3 +110,29 @@ Gate per PR: CI (verify + GitGuardian) -> e2e-verifier (UI PRs) -> code-reviewer
 - T32 (#44): found during the proof. `/evals` still showed the synthetic fixture ("real baseline is pending") because the seed needed a v1 file for every model; it now shows the real rows when any model has one. Review: APPROVE, nit fixed.
 - Clean-checkout proof (fresh clone of `main`, cmux browser): `pnpm i`, `docker compose up -d --wait`, `db:migrate`, `db:seed` and `pnpm dev` ran unmodified (port 5433 through the documented override because 5432 was taken). Dashboard: budget, latency/cost stats and 12 labelled seed runs, no load errors. Playground: recorded run finished (risk 82/100); Live on the replay engine finished with no key; Live with `REVIEW_ENGINE=claude-cli` ran a real Haiku review (risk 85/100, 7 comments including the labelled critical SQL injection, $0.0043 API equivalent). Run detail showed Source Live, Succeeded; `/evals` showed the real Haiku v1 row after T32.
 - Superseded PRs #5, #14 and #18 closed and the leftover remote branch `feat/t30-claude-cli-engine` deleted once the owner lifted the factory blocks for `~/Desktop/personal` (factory `scripts/apply-portfolio-unblock.py`).
+
+## 2026-11-28 v1.2 polish: build, evals and proof
+
+Scope fixed by the owner (seven items, subscription only, no invented numbers). One lean code and security reviewer per PR; a final code review and a final security review of `v1.1.0..T38` found no blocking issue.
+
+### Branch ledger (v1.2)
+
+| Task | Item                          | Branch                       | PR  | Status |
+| ---- | ----------------------------- | ---------------------------- | --- | ------ |
+| T33  | 1 Playground skeleton in cmux | docs/t33-playground-skeleton | #46 | merged |
+| T34  | 2 README + every route        | fix/t34-no-recording-error   | #47 | merged |
+| T35  | 3 review-v3 + Sonnet baseline | feat/t35-review-v3           | #49 | merged |
+| T36  | 4 axe + Lighthouse            | feat/t36-a11y-lighthouse     | #48 | merged |
+| T37  | 5 measured metrics            | docs/t37-real-metrics        | #50 | merged |
+| T38  | 6 code sweep + final reviews  | chore/t38-code-sweep         | #51 | merged |
+| T39  | 7 demo frames                 | docs/t39-demo-sequence       | #52 | merged |
+
+- T33 (#46): not an app bug. React 19.3 swaps streamed Suspense content inside `requestAnimationFrame`; a non-painting cmux pane never fires it. Playwright with rAF stubbed reproduces the exact symptom (skeleton, 2 hidden elements) on `next dev` and `next start`; normal rAF renders the form. Documented in docs/retro.md with an agent rule.
+- T34 (#47): fresh `gh repo clone`, README commands verbatim on port 5432 (leftover agent container stopped), every route and link clicked in the cmux browser: 20 pages rendered, 404s and the OG image correct. One defect: a PR URL with the replay engine said "The review engine is unavailable right now." New `no_recording` error code with a fixed message; no "Try again" for failures a retry cannot fix.
+- T35 (#49): one prompt round on the evidence of a 3-case false-positive sample. Haiku review-v2 to review-v3: precision 22.3% to 52.1%, recall 90.0% to 83.3%, F1 35.8% to 64.1%, critical recall 100% to 100%. Sonnet baseline (review-v3): precision 55.6%, recall 83.3%, F1 66.7%, critical recall 100%. Precision still misses both targets; review-v3 loses `webhook-failure-swallowed`. Found while running: the README eval command stopped after one case (`EVAL_MAX_USD` default with sequential reservations); fixed in the docs.
+- T36 (#48): axe-core 4.14 (WCAG 2.0/2.1/2.2 A and AA) on every route and the finished-review state, light and dark: 0 violations. Lighthouse 13.6 on the production build: 100 performance everywhere except mobile run detail (95); accessibility and best practices 100; SEO 60 is the intended `noindex`. Fixed the Playground's mobile CLS (0.08 to 0, performance 94 to 100) by sizing its skeleton.
+- T37 (#50): README and case study now show measured values instead of "pending".
+- T38 (#51): `tsc --noUnusedLocals --noUnusedParameters` clean in every package; removed the dead `unavailableEngine`; local eval runs record `gitSha`; `metadataBase` set. A `knip` run through `npx` was refused by the auto-mode classifier, so the unused-export scan used a scratch script instead.
+- T39 (#52): no GIF encoder installed, so a six-frame screenshot sequence; the stale synthetic `evals.png` replaced.
+- Measured at release: 1,171 unit tests and 32 e2e tests; line coverage 95.9% over shared, mcp-server, agent and web lib/server/db.
+- Mistake: a `git commit -a` in T33 also committed the owner's uncommitted `.claude/settings.json` (narrower rm deny rules) and an edit to `.claude/skills/build-project/SKILL.md`. Both are the owner's own changes in a private repo; left in place and reported. Later commits stage files by name.

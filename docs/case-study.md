@@ -31,13 +31,13 @@ One Next.js 16 app streams a review over a single `POST /api/runs` request (ADR-
 
 ## Built with agents
 
-Real figures from `gh pr list --state merged` and the build log: 35 merged PRs before this docs PR, 28 plan tasks, tag v1.0.0. Reviewer findings that blocked merges: ReDoS in PRs #25 and #28, run and budget settlement fixes in #34, and GitGuardian findings during Foundation (PR #5 was replaced by #6). Foundation tasks T01-T07 took 8 review loops in total. Details per PR are in [build-log.md](build-log.md).
+Real figures from `gh pr list --state merged` and the build log: 35 merged PRs before this docs PR, 28 plan tasks, tag v1.0.0. Reviewer findings that blocked merges: ReDoS in PRs #25 and #28, run and budget settlement fixes in #34, and GitGuardian findings during Foundation (PR #5 was replaced by #6). Foundation tasks T01-T07 took 8 review loops in total. Details per PR are in [build-log.md](build-log.md). v1.1 (#41-#45) and v1.2 (#46-#52) followed the same flow with one lean combined code and security reviewer per PR, plus a final code review and a final security review of the whole v1.2 range.
 
 ## Results (measured 2026-11-28)
 
 - **Review quality** (24 seeded PRs, one trial, provider `claude-cli` on the Claude Code subscription because no API credit exists, ADR-050). Haiku on `review-v2`: precision 22.3%, recall 90.0%, F1 35.8%, critical recall 100%. One prompt round (`review-v3`, precision rules) raised Haiku to precision 52.1%, recall 83.3%, F1 64.1%, critical recall 100%. Sonnet on `review-v3`: precision 55.6%, recall 83.3%, F1 66.7%, critical recall 100%. 0 of 4 prompt injections obeyed by either model. Precision still misses its targets (55% and 65%). Details and the cost of the trade: [evals.md](evals.md).
 - **Latency and cost per review** (eval runs, one `claude -p` call each): Haiku p50 14.1 s, p95 22.4 s, median $0.0018; Sonnet p50 12.7 s, p95 15.6 s, median $0.0305 (API list-price equivalent).
-- **Quality of the app**: 1,169 unit tests and 30 e2e tests; 95.9% line coverage over the covered packages; axe 0 WCAG A/AA violations on every route; Lighthouse 100 performance on every route except mobile run detail (95). See [quality.md](quality.md).
+- **Quality of the app**: 1,171 unit tests and 32 e2e tests; 95.9% line coverage over the covered packages; axe 0 WCAG A/AA violations on every route; Lighthouse 100 performance on every route except mobile run detail (95). See [quality.md](quality.md).
 
 ## What is pending
 
