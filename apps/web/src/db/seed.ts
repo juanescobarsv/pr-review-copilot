@@ -1,6 +1,7 @@
 /**
  * Seeds demo data (ADR-022): 12 `source = seed` runs with comments and tool calls, plus one eval
- * run per model from `evals/results`. Idempotent: rows have deterministic ids and are replaced.
+ * run per model from `evals/results` (real `v1` files when any exist, else the synthetic fixture).
+ * Idempotent: rows have deterministic ids and are replaced.
  * Run with `pnpm --filter @prc/web db:seed` (uses `DATABASE_URL`).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -32,10 +33,18 @@ const HOUR = 3_600_000;
 
 const resultFile = (model: string) => `${model}.json`;
 
-/** `v1` only when it holds a result file for EVERY model, otherwise the synthetic `fixture` set. */
-export function pickEvalSource(resultsDir: string): "v1" | "fixture" {
+/** Models with a real `v1` result file. Only the Haiku baseline is published so far (docs/evals.md). */
+export function v1Models(resultsDir: string): ModelId[] {
   const v1 = join(resultsDir, "v1");
-  return ModelId.options.every((m) => existsSync(join(v1, resultFile(m)))) ? "v1" : "fixture";
+  return ModelId.options.filter((m) => existsSync(join(v1, resultFile(m))));
+}
+
+/**
+ * `v1` as soon as ANY model has a real result file (only those models are shown), otherwise the
+ * synthetic `fixture` set for every model. Real and synthetic rows are never mixed on /evals.
+ */
+export function pickEvalSource(resultsDir: string): "v1" | "fixture" {
+  return v1Models(resultsDir).length > 0 ? "v1" : "fixture";
 }
 
 function loadEvalSummaries(
@@ -43,7 +52,8 @@ function loadEvalSummaries(
   source: "v1" | "fixture",
 ): { id: string; summary: EvalRunSummary }[] {
   const dir = join(resultsDir, source);
-  return ModelId.options.map((model) => {
+  const models = source === "v1" ? v1Models(resultsDir) : ModelId.options;
+  return models.map((model) => {
     const f = resultFile(model);
     const parsed = EvalRunSummary.parse(JSON.parse(readFileSync(join(dir, f), "utf8")));
     if (parsed.model !== model)

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EvalRunSummary, ModelId } from "@prc/shared";
-import { DEFAULT_RESULTS_DIR, pickEvalSource } from "../src/db/seed";
+import { DEFAULT_RESULTS_DIR, pickEvalSource, v1Models } from "../src/db/seed";
 import { SEED_RUNS } from "./support/db";
 import { expect, test } from "./support/fixtures";
 
@@ -46,9 +46,14 @@ test("/evals numbers equal the result file the seed loaded", async ({ page }) =>
   await page.goto("/evals");
   await expect(page.getByRole("heading", { level: 1, name: "Evals" })).toBeVisible();
   await expect(page.getByText("docs/evals.md")).toBeVisible();
-  if (source === "fixture") await expect(page.getByTestId("synthetic-banner")).toBeVisible();
+  const banner = page.getByTestId("synthetic-banner");
+  if (source === "fixture") await expect(banner).toBeVisible();
+  else await expect(banner).toHaveCount(0);
 
-  for (const model of ModelId.options) {
+  const models = source === "v1" ? v1Models(DEFAULT_RESULTS_DIR) : ModelId.options;
+  expect(models.length).toBeGreaterThan(0);
+  await expect(page.locator('[data-testid^="eval-row-"]')).toHaveCount(models.length);
+  for (const model of models) {
     const file = EvalRunSummary.parse(
       JSON.parse(readFileSync(join(DEFAULT_RESULTS_DIR, source, `${model}.json`), "utf8")),
     );

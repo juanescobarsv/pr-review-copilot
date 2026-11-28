@@ -5,7 +5,7 @@ import { count, eq } from "drizzle-orm";
 import { computeCostUsd, EvalRunSummary, GitSha, ModelId } from "@prc/shared";
 import { afterAll, describe, expect, it } from "vitest";
 import { getSample } from "@/server/samples";
-import { DEFAULT_RESULTS_DIR, pickEvalSource, seedDatabase } from "./seed";
+import { DEFAULT_RESULTS_DIR, pickEvalSource, seedDatabase, v1Models } from "./seed";
 import {
   COUPON_SAMPLE_ID,
   SEED_RUN_IDS,
@@ -82,13 +82,23 @@ describe("seed data definitions", () => {
 });
 
 describe("eval result sources", () => {
-  it("falls back to fixture and prefers v1 only when every model has a file", () => {
+  it("falls back to fixture and prefers v1 as soon as one model has a real file", () => {
     const dir = resultsCopy();
     expect(pickEvalSource(dir)).toBe("fixture");
+    expect(v1Models(dir)).toEqual([]);
     writeV1(dir, ["claude-haiku-5-5"]);
-    expect(pickEvalSource(dir)).toBe("fixture");
-    writeV1(dir);
     expect(pickEvalSource(dir)).toBe("v1");
+    expect(v1Models(dir)).toEqual(["claude-haiku-5-5"]);
+    writeV1(dir);
+    expect(v1Models(dir)).toEqual([...ModelId.options]);
+  });
+
+  it("ships the real Haiku baseline as a non-synthetic v1 result", () => {
+    expect(pickEvalSource(DEFAULT_RESULTS_DIR)).toBe("v1");
+    const raw = readFileSync(join(DEFAULT_RESULTS_DIR, "v1", "claude-haiku-5-5.json"), "utf8");
+    const s = EvalRunSummary.parse(JSON.parse(raw));
+    expect(s.synthetic).toBe(false);
+    expect(s.datasetVersion).toBe("v1");
   });
 
   it("ships a synthetic fixture set that parses for both models", () => {
@@ -109,7 +119,8 @@ describeDb("seedDatabase", () => {
       const first = await seedDatabase(db, { now });
       const second = await seedDatabase(db, { now });
       expect(second).toEqual(first);
-      expect(first).toMatchObject({ runs: 12, evalRuns: 2, evalSource: "fixture" });
+      const realModels = v1Models(DEFAULT_RESULTS_DIR);
+      expect(first).toMatchObject({ runs: 12, evalRuns: realModels.length, evalSource: "v1" });
 
       const runs = await db.select().from(reviewRuns);
       expect(runs).toHaveLength(12);
@@ -136,9 +147,9 @@ describeDb("seedDatabase", () => {
       expect(first.comments).toBeGreaterThan(8);
 
       const evals = await db.select().from(evalRuns);
-      expect(evals).toHaveLength(2);
-      expect(evals.every((e) => e.synthetic)).toBe(true);
-      expect(new Set(evals.map((e) => e.model))).toEqual(new Set(ModelId.options));
+      expect(evals).toHaveLength(realModels.length);
+      expect(evals.every((e) => !e.synthetic && e.datasetVersion === "v1")).toBe(true);
+      expect(new Set(evals.map((e) => e.model))).toEqual(new Set(realModels));
     });
   });
 
@@ -198,6 +209,20 @@ describeDb("seedDatabase", () => {
       const evals = await db.select().from(evalRuns);
       expect(evals).toHaveLength(2);
       expect(evals.every((e) => !e.synthetic && e.datasetVersion === "v1")).toBe(true);
+    });
+  });
+
+  it("shows only the real rows when v1 covers some models, never mixing in synthetic ones", async () => {
+    await withTestDb(async (db) => {
+      const dir = resultsCopy();
+      await seedDatabase(db, { now, resultsDir: dir });
+      writeV1(dir, ["claude-haiku-5-5"]);
+      expect(await seedDatabase(db, { now, resultsDir: dir })).toMatchObject({
+        evalSource: "v1",
+        evalRuns: 1,
+      });
+      const evals = await db.select().from(evalRuns);
+      expect(evals.map((e) => [e.model, e.synthetic])).toEqual([["claude-haiku-5-5", false]]);
     });
   });
 });
