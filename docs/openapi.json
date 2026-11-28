@@ -698,6 +698,7 @@
                   "model_error",
                   "aborted",
                   "engine_unavailable",
+                  "no_recording",
                   "orphaned",
                   "internal"
                 ]
@@ -785,6 +786,7 @@
               "model_error",
               "aborted",
               "engine_unavailable",
+              "no_recording",
               "orphaned",
               "internal",
               "conflict",

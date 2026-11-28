@@ -111,3 +111,17 @@ describe("run trace components", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("RunErrorState retry button", () => {
+  it("offers Try again only when a retry can succeed", async () => {
+    const { RunErrorState } = await import("./run-notices");
+    const onRetry = () => undefined;
+    const { rerender } = render(<RunErrorState error={{ kind: "timeout" }} onRetry={onRetry} />);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    for (const kind of ["no_recording", "github_not_found", "invalid_request"] as const) {
+      rerender(<RunErrorState error={{ kind }} onRetry={onRetry} />);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      expect(screen.getByRole("alert").textContent).not.toBe("");
+    }
+  });
+});

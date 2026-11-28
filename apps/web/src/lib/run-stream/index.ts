@@ -1,4 +1,4 @@
-export { errorMessage, toErrorKind, type RunErrorKind } from "./errors";
+export { errorMessage, isRetryable, toErrorKind, type RunErrorKind } from "./errors";
 export {
   cacheReadShare,
   initialRunState,

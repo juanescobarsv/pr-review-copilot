@@ -20,6 +20,8 @@ const MESSAGES: Record<RunErrorKind, string> = {
   model_error: "The model could not complete the review.",
   aborted: "The review was stopped.",
   engine_unavailable: "The review engine is unavailable right now.",
+  no_recording:
+    "There is no recording for this pull request. Recorded reviews cover the sample PRs; other PRs need a live engine.",
   orphaned: "The review was interrupted before it finished.",
   internal: "Something went wrong while running the review.",
   conflict: "That action conflicts with the current state of the run.",
@@ -37,4 +39,15 @@ export function toErrorKind(code: string): RunErrorKind {
 
 export function errorMessage(code: string): string {
   return MESSAGES[toErrorKind(code)];
+}
+
+/** Failures a retry of the same request cannot fix: no "Try again" button for these. */
+const NOT_RETRYABLE: ReadonlySet<RunErrorKind> = new Set([
+  "no_recording",
+  "github_not_found",
+  "invalid_request",
+]);
+
+export function isRetryable(code: string): boolean {
+  return !NOT_RETRYABLE.has(toErrorKind(code));
 }

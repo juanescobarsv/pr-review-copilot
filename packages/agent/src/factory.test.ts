@@ -30,10 +30,10 @@ describe("createEngine", () => {
     expect(createEngine("replay", { recording: sampleRecording() })).toBeInstanceOf(ReplayEngine);
   });
 
-  it("replay without a recording fails the run with engine_unavailable instead of throwing", async () => {
+  it("replay without a recording fails the run with no_recording instead of throwing", async () => {
     const events = await collect("replay");
     expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ status: "failed", errorCode: "engine_unavailable" });
+    expect(events[0]).toMatchObject({ status: "failed", errorCode: "no_recording" });
   });
 });
 

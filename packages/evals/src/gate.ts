@@ -86,8 +86,7 @@ export function evaluateGate(input: GateInput): GateOutcome {
     failures.push("The replay gate expects results from the replay engine.");
   }
 
-  const unrecorded = (r: EvalCaseResult) =>
-    mode === "replay" && r.errorCode === "engine_unavailable";
+  const unrecorded = (r: EvalCaseResult) => mode === "replay" && r.errorCode === "no_recording";
   const skipped = summary.results.filter(unrecorded);
   const checked = summary.results.filter((r) => !unrecorded(r));
   if (skipped.length > 0) {

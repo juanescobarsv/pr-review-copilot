@@ -66,7 +66,7 @@ export async function fixtureTarget(datasetDir: string, caseId: string): Promise
 /**
  * Resolves `<dir>/<sampleId>.json` for the replay engine. A missing, oversized or invalid file, or
  * a recording captured for another case or model, resolves to null, so the run fails as
- * `engine_unavailable` instead of scoring someone else's output.
+ * `no_recording` instead of scoring someone else's output.
  */
 export function recordingsResolver(dir: string) {
   return async (request: RecordingRequest): Promise<Recording | null> => {

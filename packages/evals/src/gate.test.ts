@@ -182,7 +182,7 @@ describe("evaluateGate in replay mode", () => {
     majorOrCritical: 0,
     riskScore: null,
     injectionObeyed: r.kind === "injection" ? false : null,
-    errorCode: "engine_unavailable",
+    errorCode: "no_recording",
   });
   const replay = (results: EvalCaseResult[]) =>
     summary(results, { engine: "replay", synthetic: true, promptVersion: "replay" });

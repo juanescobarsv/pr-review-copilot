@@ -1,4 +1,4 @@
-import { errorMessage, type RunViewState } from "@/lib/run-stream";
+import { errorMessage, isRetryable, type RunViewState } from "@/lib/run-stream";
 
 const MAX_LISTED_FILES = 20;
 const MAX_FILE_CHARS = 200;
@@ -97,7 +97,7 @@ export function RunErrorState({
           Resets at {reset.toISOString().replace("T", " ").slice(0, 16)} UTC.
         </p>
       )}
-      {onRetry && (
+      {onRetry && isRetryable(error.kind) && (
         <button
           type="button"
           onClick={onRetry}

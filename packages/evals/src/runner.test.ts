@@ -159,7 +159,7 @@ describe("runEval end to end with the ReplayEngine on the coupon case", () => {
     expect(files.map((f) => f.filename)).toContain("src/coupons/repository.ts");
   });
 
-  it("fails as engine_unavailable without a recording for the case or the model", async () => {
+  it("fails as no_recording without a recording for the case or the model", async () => {
     const resolve = recordingsResolver(RECORDINGS);
     const pr = { owner: "o", repo: "r", number: 7 };
     expect(
@@ -191,7 +191,7 @@ describe("runEval end to end with the ReplayEngine on the coupon case", () => {
     expect(outcome.summary?.results[0]).toMatchObject({
       status: "failed",
       validOutput: false,
-      errorCode: "engine_unavailable",
+      errorCode: "no_recording",
     });
   });
 });

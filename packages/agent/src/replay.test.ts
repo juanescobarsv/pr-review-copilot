@@ -109,11 +109,11 @@ describe("ReplayEngine", () => {
     expect(events.at(-1)).toMatchObject({ status: "succeeded" });
   });
 
-  it("fails with engine_unavailable when the resolver has no recording", async () => {
+  it("fails with no_recording when the resolver has no recording", async () => {
     for (const none of [null, undefined]) {
       const events = await collect(new ReplayEngine(() => none));
       expect(events).toHaveLength(1);
-      expect(events[0]).toMatchObject({ status: "failed", errorCode: "engine_unavailable" });
+      expect(events[0]).toMatchObject({ status: "failed", errorCode: "no_recording" });
     }
   });
 

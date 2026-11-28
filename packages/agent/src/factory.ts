@@ -5,7 +5,7 @@ import { createMessagesEngine } from "./engines/messages.js";
 import { ReplayEngine, type RecordingSource, type ReplayOptions } from "./replay.js";
 
 export interface CreateEngineOptions extends ReplayOptions {
-  /** For `replay`; without it the run fails with `engine_unavailable`. */
+  /** For `replay`; without it the run fails with `no_recording`. */
   recording?: RecordingSource;
 }
 

@@ -117,7 +117,7 @@ export class ReplayEngine implements ReviewEngine {
           })
         : this.#source);
       if (raw === null || raw === undefined) {
-        return yield end("failed", "engine_unavailable", MESSAGES.unavailable);
+        return yield end("failed", "no_recording", MESSAGES.unavailable);
       }
       const parsed = Recording.safeParse(raw);
       if (!parsed.success) return yield end("failed", "internal", MESSAGES.invalid);

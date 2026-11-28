@@ -42,6 +42,8 @@ export const RunErrorCode = z.enum([
   "model_error",
   "aborted",
   "engine_unavailable",
+  /** The replay engine has no recording for this PR (recordings cover the sample PRs only). */
+  "no_recording",
   "orphaned",
   "internal",
 ]);
