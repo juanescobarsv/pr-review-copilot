@@ -9,3 +9,20 @@ export {
   type ComputedChanges,
   type PrFixtureInput,
 } from "./fixture.js";
+export {
+  cachedPort,
+  type CacheEntry,
+  type CachedPortOptions,
+  type GitHubCacheStore,
+  type SkippingReadPort,
+} from "./cache.js";
+export {
+  MAX_REQUESTS_PER_INSTANCE,
+  OctokitReadAdapter,
+  escapeHostile,
+  installReadGuards,
+  isSafeRepoPath,
+  mapGitHubError,
+  pinnedFetch,
+  type OctokitReadAdapterOptions,
+} from "./octokit.js";
