@@ -197,9 +197,19 @@ describe("agent-sdk engine", () => {
     expect(o["model"]).toBe("claude-haiku-5-5");
     expect((o["outputFormat"] as { type: string }).type).toBe("json_schema");
     expect(Object.keys(o["mcpServers"] as object)).toEqual(["repo-context"]);
-    expect(o["allowedTools"]).toEqual(
-      expect.arrayContaining([T("get_pr_diff"), T("get_pr_overview"), T("get_file_content")]),
+    expect([...(o["allowedTools"] as string[])].sort()).toEqual(
+      [
+        "get_pr_overview",
+        "get_pr_diff",
+        "get_file_content",
+        "find_related_files",
+        "get_ownership",
+        "get_past_review_comments",
+      ]
+        .map(T)
+        .sort(),
     );
+    expect(o["disallowedTools"]).toEqual(["Bash", "Edit", "Write", "WebFetch", "WebSearch"]);
     expect((o["allowedTools"] as string[]).every((n) => n.startsWith("mcp__repo-context__"))).toBe(
       true,
     );

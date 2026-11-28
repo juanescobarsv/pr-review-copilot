@@ -117,10 +117,21 @@ function statusOf(e: unknown): number | undefined {
   return typeof s === "number" ? s : undefined;
 }
 
-/** 429, 529, 5xx and errors without an HTTP status (network) are retried. */
+/** Programming errors never get better by waiting; everything else without a status is network. */
+function isProgrammingError(e: unknown): boolean {
+  return (
+    e instanceof TypeError ||
+    e instanceof ReferenceError ||
+    e instanceof SyntaxError ||
+    e instanceof RangeError
+  );
+}
+
+/** 429, 529, 5xx and network errors (no HTTP status, not a programming error) are retried. */
 function isRetryable(e: unknown): boolean {
   const s = statusOf(e);
-  return s === undefined || s === 429 || s === 529 || s >= 500;
+  if (s === undefined) return !isProgrammingError(e);
+  return s === 429 || s === 529 || s >= 500;
 }
 
 function githubFailure(e: unknown): RunFailure {
@@ -166,7 +177,13 @@ function abortable<T>(p: PromiseLike<T>, signal: AbortSignal): Promise<T> {
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return abortable(new Promise<void>((r) => setTimeout(r, ms)), signal);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return abortable(
+    new Promise<void>((r) => {
+      timer = setTimeout(r, ms);
+    }),
+    signal,
+  ).finally(() => clearTimeout(timer));
 }
 
 function textOf(m: Message): string {
@@ -303,6 +320,7 @@ async function* runLoop(
         checkSignal();
         if (e instanceof RunFailure) throw e;
         const status = statusOf(e);
+        if (isProgrammingError(e)) throw new RunFailure("failed", "internal", "internal");
         if (!isRetryable(e)) {
           const rejected = status === 401 || status === 403;
           throw new RunFailure(

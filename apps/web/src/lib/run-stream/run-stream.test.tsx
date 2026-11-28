@@ -176,7 +176,7 @@ describe("useRunStream", () => {
     await act(async () => {
       await result.current.start({ sampleId: "coupon-redemption" });
     });
-    expect(result.current.state.error?.kind).toBe("budget_exceeded");
+    expect(result.current.state.error?.kind).toBe("rate_limited");
   });
 
   it("shows a fixed error for a terminal error frame", async () => {

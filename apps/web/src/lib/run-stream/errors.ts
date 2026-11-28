@@ -1,7 +1,8 @@
 import type { ApiError } from "@prc/shared";
 
 /** Client-side failures that have no server code. */
-export type ClientErrorCode = "invalid_stream" | "network" | "stream_ended" | "bad_response";
+export type ClientErrorCode =
+  "invalid_stream" | "network" | "stream_ended" | "bad_response" | "rate_limited";
 export type RunErrorKind = ApiError["code"] | ClientErrorCode;
 
 /** Fixed, user-visible messages. Server and model text never reaches the UI. */
@@ -27,6 +28,7 @@ const MESSAGES: Record<RunErrorKind, string> = {
   network: "The connection to the server failed.",
   stream_ended: "The review stream ended before the run finished.",
   bad_response: "The server sent an unexpected response.",
+  rate_limited: "Too many requests. Try again shortly.",
 };
 
 export function toErrorKind(code: string): RunErrorKind {

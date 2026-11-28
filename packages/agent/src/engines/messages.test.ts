@@ -313,6 +313,33 @@ describe("MessagesLoopEngine", () => {
     expect(f.costUsd).toBe(0);
   });
 
+  it("does not retry programming errors", async () => {
+    const { events, calls } = await collect([
+      () => {
+        throw new TypeError("x is not a function");
+      },
+      () => msg([text(validReview())], "end_turn"),
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(finishedOf(events)).toMatchObject({ status: "failed", errorCode: "internal" });
+  });
+
+  it("never leaks the API key from a thrown SDK error", async () => {
+    const key = contractInput({}).apiKey.reveal();
+    expect(key.length).toBeGreaterThan(0);
+    const boom = () => {
+      throw new Error(`request failed for key ${key}`);
+    };
+    const { events } = await collect([boom, boom, boom]);
+    expect(JSON.stringify(events)).not.toContain(key);
+    const typed = await collect([
+      () => {
+        throw Anthropic.APIError.generate(401, {}, `bad key ${key}`, new Headers());
+      },
+    ]);
+    expect(JSON.stringify(typed.events)).not.toContain(key);
+  });
+
   it("times out and cancels promptly with a hanging request", async () => {
     const hang: Step = (_p, signal) =>
       new Promise<Message>((_, reject) =>

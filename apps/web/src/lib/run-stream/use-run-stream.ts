@@ -33,7 +33,7 @@ async function errorFromResponse(res: Response): Promise<{ kind: RunErrorKind; r
     // fall through to the status-based mapping
   }
   if (res.status === 400) return { kind: "invalid_request" };
-  if (res.status === 429) return { kind: "budget_exceeded" };
+  if (res.status === 429) return { kind: "rate_limited" };
   return { kind: "bad_response" };
 }
 

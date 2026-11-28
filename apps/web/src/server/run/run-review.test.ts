@@ -1,11 +1,17 @@
 import { eq } from "drizzle-orm";
-import { GitHubError, Secret, type ReviewRunRequest, type RunEvent } from "@prc/shared";
+import {
+  GitHubError,
+  Secret,
+  type ReviewEngine,
+  type ReviewRunRequest,
+  type RunEvent,
+} from "@prc/shared";
 import type { SkippingReadPort } from "@prc/mcp-server/github";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { dailyBudget, reviewRuns } from "@/db/schema";
 import { describeDb, withTestDb, type TestDb } from "@/db/test-db";
-import { createBudgetGuard } from "../budget";
+import { createBudgetGuard, type BudgetGuard } from "../budget";
 import { getGitHubReadPort } from "../github/factory";
 import { startRun, type RunDeps, type StartRunResult } from "./run-review";
 import { decodeSse } from "./sse";
@@ -194,6 +200,171 @@ describeDb("startRun", () => {
       const r = await startRun(live({ sampleId: "nope" }), Date.now(), d);
       expect(r).toMatchObject({ ok: false, status: 400 });
       expect(await db.select().from(reviewRuns)).toHaveLength(0);
+    });
+  });
+
+  describe("budget settlement hardening", () => {
+    const liveEnv = {
+      REVIEW_ENGINE: "messages" as const,
+      PER_RUN_CAP_USD: 0.75,
+      ANTHROPIC_API_KEY_DEMO: new Secret(["demo", "-key-", "for-tests-123456"].join("")),
+    };
+    const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+    /** Budget guard that counts reconcile calls. */
+    function counting(db: TestDb): { budget: BudgetGuard; calls: () => number } {
+      const real = createBudgetGuard(asDb(db), { dailyBudgetUsd: 3, dailyRunLimit: 40 });
+      let n = 0;
+      return {
+        budget: {
+          ...real,
+          reconcile: (i) => {
+            n += 1;
+            return real.reconcile(i);
+          },
+        },
+        calls: () => n,
+      };
+    }
+
+    const engineWith = (run: ReviewEngine["run"]) => () =>
+      ({ kind: "messages", run }) as ReviewEngine;
+
+    it("backstops an engine that ignores the cost cap and charges the overshoot once", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        const engineFor = engineWith(async function* () {
+          yield {
+            type: "usage",
+            t: 1,
+            turn: 1,
+            request: usage,
+            total: usage,
+            costUsd: 0.9,
+          } as RunEvent;
+          yield { type: "status", t: 2, phase: "reviewing" } as RunEvent;
+        });
+        const { deps: d, work } = deps(db, { env: liveEnv, budget: c.budget, engineFor });
+        const evs = await events(await startRun(live(), Date.now(), d));
+        await Promise.all(work);
+        expect(evs.at(-1)).toMatchObject({
+          status: "capped",
+          errorCode: "max_budget",
+          costUsd: 0.9,
+        });
+        expect(c.calls()).toBe(1);
+        const b = await budgetRow(db);
+        expect(Number(b?.reservedUsd)).toBe(0);
+        expect(Number(b?.spentUsd)).toBeCloseTo(0.9, 6);
+      });
+    });
+
+    it("fails the run and releases the reservation once when the engine cannot be created", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        const { deps: d } = deps(db, {
+          env: liveEnv,
+          budget: c.budget,
+          engineFor: () => {
+            throw new Error("boom");
+          },
+        });
+        const r = await startRun(live(), Date.now(), d);
+        expect(r).toMatchObject({ ok: false, status: 500 });
+        expect(c.calls()).toBe(1);
+        const [row] = await db.select().from(reviewRuns);
+        expect(row).toMatchObject({ status: "failed", errorCode: "internal" });
+        const b = await budgetRow(db);
+        expect(Number(b?.reservedUsd)).toBe(0);
+        expect(Number(b?.spentUsd)).toBe(0);
+        expect(b?.runs).toBe(0);
+      });
+    });
+
+    it("fails the run and releases once when the port cannot be built", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        const { deps: d } = deps(db, {
+          env: liveEnv,
+          budget: c.budget,
+          getPort: () => {
+            throw new Error("no port");
+          },
+        });
+        const r = await startRun(live(), Date.now(), d);
+        expect(r).toMatchObject({ ok: false, status: 500 });
+        expect(c.calls()).toBe(1);
+        expect(Number((await budgetRow(db))?.reservedUsd)).toBe(0);
+      });
+    });
+
+    it("charges the cap when the engine crashes after loading with no usage event", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        const engineFor = engineWith(async function* () {
+          yield { type: "status", t: 1, phase: "reviewing" } as RunEvent;
+          throw new Error("crash after spend");
+        });
+        const { deps: d, work } = deps(db, { env: liveEnv, budget: c.budget, engineFor });
+        const evs = await events(await startRun(live(), Date.now(), d));
+        await Promise.all(work);
+        expect(evs.at(-1)).toMatchObject({ status: "failed", errorCode: "internal" });
+        expect(c.calls()).toBe(1);
+        const b = await budgetRow(db);
+        expect(Number(b?.reservedUsd)).toBe(0);
+        expect(Number(b?.spentUsd)).toBeCloseTo(0.75, 6);
+        expect(b?.runs).toBe(1);
+      });
+    });
+
+    it("reconciles a repair failure at its real cost exactly once", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        const engineFor = engineWith(async function* () {
+          yield { type: "status", t: 1, phase: "repairing" } as RunEvent;
+          yield {
+            type: "usage",
+            t: 2,
+            turn: 2,
+            request: usage,
+            total: usage,
+            costUsd: 0.2,
+          } as RunEvent;
+          yield {
+            type: "run.finished",
+            t: 3,
+            status: "failed",
+            errorCode: "invalid_output",
+            errorMessage: "The model did not return a valid review.",
+            turns: 2,
+            usage,
+            costUsd: 0.2,
+          } as RunEvent;
+        });
+        const { deps: d, work } = deps(db, { env: liveEnv, budget: c.budget, engineFor });
+        const evs = await events(await startRun(live(), Date.now(), d));
+        await Promise.all(work);
+        expect(evs.at(-1)).toMatchObject({ status: "failed", errorCode: "invalid_output" });
+        expect(c.calls()).toBe(1);
+        const b = await budgetRow(db);
+        expect(Number(b?.spentUsd)).toBeCloseTo(0.2, 6);
+        expect(Number(b?.reservedUsd)).toBe(0);
+      });
+    });
+
+    it("refuses a live server-key run without a configured key before creating a run", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        const { deps: d } = deps(db, {
+          env: { ...liveEnv, ANTHROPIC_API_KEY_DEMO: undefined },
+          budget: c.budget,
+        });
+        const r = await startRun(live(), Date.now(), d);
+        expect(r).toMatchObject({ ok: false, status: 503 });
+        expect(await db.select().from(reviewRuns)).toHaveLength(0);
+        expect(await budgetRow(db)).toBeUndefined();
+        expect(c.calls()).toBe(0);
+      });
     });
   });
 });

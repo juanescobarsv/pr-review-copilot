@@ -406,6 +406,7 @@ async function pipeline(
       systemPrompt: buildSystemPrompt(),
       tools: [],
       allowedTools: [...REGISTERED_TOOLS].map((n) => `${TOOL_PREFIX}${n}`),
+      disallowedTools: ["Bash", "Edit", "Write", "WebFetch", "WebSearch"],
       permissionMode: "dontAsk",
       mcpServers: {
         [REPO_CONTEXT_SERVER_NAME]: {

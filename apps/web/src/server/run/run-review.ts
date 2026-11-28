@@ -40,6 +40,7 @@ export const BUDGET_EXCEEDED_MESSAGE =
 export const ENGINE_FAILED_MESSAGE = "The review engine failed.";
 export const NO_FINISH_MESSAGE = "The review engine ended without a result.";
 export const CAP_MESSAGE = "The run reached its cost cap.";
+export const NOT_CONFIGURED_MESSAGE = "The review engine is not configured.";
 export const LOAD_FAILED_MESSAGE = "The pull request could not be loaded.";
 
 export interface RunDeps {
@@ -249,6 +250,13 @@ export async function startRun(
   const keySource = request.keySource;
   const reserves = !recorded && keySource === "server";
 
+  // Refuse before any row or reservation exists when the server key is missing (replay needs none).
+  if (!recorded && keySource === "server" && engineKind !== "replay") {
+    if (!deps.env.ANTHROPIC_API_KEY_DEMO) {
+      return fail(503, { code: "internal", message: NOT_CONFIGURED_MESSAGE });
+    }
+  }
+
   let runId: string;
   try {
     runId = await createRun(
@@ -292,18 +300,9 @@ export async function startRun(
     }
   }
 
-  const controller = new AbortController();
-  clientSignal?.addEventListener("abort", () => controller.abort(), { once: true });
-  const engine = (deps.engineFor ?? createEngine)(engineKind, {
-    sampleId: target.sampleId,
-    recording: () => target.sample?.recording ?? null,
-  });
-  const apiKey = recorded
-    ? new Secret("recorded")
-    : (request.byoKey ?? deps.env.ANTHROPIC_API_KEY_DEMO ?? new Secret("unconfigured"));
-
   let lastCost = 0;
   let usageSeen = false;
+  let prLoaded = false;
   let settled = false;
   const settle = async (actualUsd: number, modelCalled: boolean): Promise<void> => {
     if (!reserves || settled) return;
@@ -315,58 +314,94 @@ export async function startRun(
       console.error("budget reconcile failed");
     }
   };
-  async function* withReconcile(events: AsyncIterable<RunEvent>): AsyncGenerator<RunEvent> {
-    for await (const e of events) {
-      if (e.type === "usage") {
-        usageSeen = true;
-        lastCost = e.costUsd;
+  const controller = new AbortController();
+  let stream: ReadableStream<Uint8Array>;
+  try {
+    clientSignal?.addEventListener("abort", () => controller.abort(), { once: true });
+    const engine = (deps.engineFor ?? createEngine)(engineKind, {
+      sampleId: target.sampleId,
+      recording: () => target.sample?.recording ?? null,
+    });
+    const apiKey = recorded
+      ? new Secret("recorded")
+      : (request.byoKey ?? deps.env.ANTHROPIC_API_KEY_DEMO ?? new Secret("unconfigured"));
+
+    async function* withReconcile(events: AsyncIterable<RunEvent>): AsyncGenerator<RunEvent> {
+      for await (const e of events) {
+        if (e.type === "pr.loaded") prLoaded = true;
+        if (e.type === "usage") {
+          usageSeen = true;
+          lastCost = e.costUsd;
+        }
+        if (e.type === "run.finished") {
+          // An engine crash after PR load with no usage event may still have spent money:
+          // charge the cap rather than releasing it.
+          const crashed =
+            !usageSeen &&
+            prLoaded &&
+            !recorded &&
+            engineKind !== "replay" &&
+            e.errorCode === "internal";
+          if (crashed && !modelWasCalled(e)) await settle(capUsd, true);
+          else await settle(e.costUsd, modelWasCalled(e));
+        }
+        yield e;
       }
-      if (e.type === "run.finished") await settle(e.costUsd, modelWasCalled(e));
-      yield e;
     }
+
+    const base = pipeline({
+      runId,
+      target,
+      model,
+      engine,
+      engineKind,
+      source,
+      apiKey,
+      port: deps.getPort({ ref: target.ref, sampleId: target.sampleId }),
+      capUsd,
+      enforceCap: !recorded,
+      controller,
+      now,
+    });
+    const spans = withRunSpans(
+      recorded ? withZeroCost(base) : base,
+      deps.tracer ?? getAppTracer(),
+      now,
+      (id) => void setRunTraceId(runId, id, deps.db).catch(() => undefined),
+    );
+    const recording = withRecording(withReconcile(spans), runId, {
+      db: deps.db,
+      startedAtMs: receivedAtMs,
+      onPersisted: ({ ok }) => {
+        if (!ok) console.error("run persist failed");
+      },
+    });
+
+    const { iterable, done } = decouple(recording, {
+      maxBuffered: MAX_BUFFERED_EVENTS,
+      onReturn: () => controller.abort(),
+    });
+    deps.waitUntil(
+      done
+        .finally(() => {
+          // The stream ended without a run.finished. Once the engine may have called the model,
+          // charge what was seen, or the whole cap if no usage event arrived; never release it.
+          if (usageSeen) return settle(lastCost, true);
+          return prLoaded ? settle(capUsd, true) : settle(0, false);
+        })
+        .catch(() => console.error("run pipeline failed")),
+    );
+    stream = toSseStream(iterable, { onCancel: () => controller.abort() });
+  } catch {
+    // Nothing reached the model: fail the run and release the reservation once.
+    controller.abort();
+    console.error("run setup failed");
+    await finalizeFailedRun(deps.db, runId, "internal", START_FAILED_MESSAGE).catch(
+      () => undefined,
+    );
+    await settle(0, false);
+    return fail(500, { code: "internal", message: START_FAILED_MESSAGE });
   }
 
-  const base = pipeline({
-    runId,
-    target,
-    model,
-    engine,
-    engineKind,
-    source,
-    apiKey,
-    port: deps.getPort({ ref: target.ref, sampleId: target.sampleId }),
-    capUsd,
-    enforceCap: !recorded,
-    controller,
-    now,
-  });
-  const spans = withRunSpans(
-    recorded ? withZeroCost(base) : base,
-    deps.tracer ?? getAppTracer(),
-    now,
-    (id) => void setRunTraceId(runId, id, deps.db).catch(() => undefined),
-  );
-  const recording = withRecording(withReconcile(spans), runId, {
-    db: deps.db,
-    startedAtMs: receivedAtMs,
-    onPersisted: ({ ok }) => {
-      if (!ok) console.error("run persist failed");
-    },
-  });
-
-  const { iterable, done } = decouple(recording, {
-    maxBuffered: MAX_BUFFERED_EVENTS,
-    onReturn: () => controller.abort(),
-  });
-  deps.waitUntil(
-    done
-      .finally(() => settle(lastCost, usageSeen))
-      .catch(() => console.error("run pipeline failed")),
-  );
-
-  return {
-    ok: true,
-    runId,
-    stream: toSseStream(iterable, { onCancel: () => controller.abort() }),
-  };
+  return { ok: true, runId, stream };
 }
