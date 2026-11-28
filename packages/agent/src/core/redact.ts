@@ -308,7 +308,7 @@ export function cleanSuggestion(text: string): string {
 function decodeNumericEntities(text: string): string {
   return text.replace(
     /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|shy|zwj|zwnj);/g,
-    (whole: string, dec?: string, hex?: string) => {
+    (_whole: string, dec?: string, hex?: string) => {
       const cp = dec !== undefined ? Number(dec) : hex !== undefined ? parseInt(hex, 16) : -1;
       return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
     },

@@ -13,7 +13,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Absolute base for the Open Graph image URL: the production domain on Vercel, localhost otherwise.
+const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(productionHost ? `https://${productionHost}` : "http://localhost:3000"),
   title: "PR Review Copilot",
   description: "Claude Agent SDK pull request reviewer with a custom MCP server and evals.",
   robots: { index: false, follow: false },

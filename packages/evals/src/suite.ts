@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtemp, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -71,7 +72,24 @@ function inside(parent: string, child: string): boolean {
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
-/** Resolves and checks the output directory against the rules on `EVAL_OUT_DIR`. */
+/**
+ * The checked-out commit, for result provenance when `GITHUB_SHA` is unset (local runs). Null when
+ * `root` is not a git checkout or git is missing; never throws.
+ */
+export function localGitSha(root: string): string | null {
+  try {
+    const out = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5_000,
+    }).trim();
+    return /^[0-9a-f]{40}$/.test(out) ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Resolves symbolic links in `dir` through its nearest existing ancestor, so the checks below see
  * where a write would really land (a link in a parent component cannot smuggle a path past them).
@@ -92,6 +110,7 @@ async function realDir(dir: string): Promise<string> {
   }
 }
 
+/** Resolves and checks the output directory against the rules on `EVAL_OUT_DIR`. */
 async function outputDir(env: EvalEnv, root: string, version: string): Promise<string> {
   const live = env.EVAL_ENGINE !== "replay";
   if (env.EVAL_OUT_DIR === undefined) {
@@ -151,7 +170,7 @@ export async function runSuite(
     maxUsd: env.EVAL_MAX_USD,
     concurrency: env.EVAL_CONCURRENCY,
     apiKey: live && key !== undefined ? new Secret(key) : undefined,
-    gitSha: env.GITHUB_SHA,
+    gitSha: env.GITHUB_SHA ?? localGitSha(root),
     ...runOverrides,
   });
   if (outcome.summary === null) return { ...outcome, file: null, report: null };

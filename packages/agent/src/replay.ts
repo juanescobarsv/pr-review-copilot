@@ -56,7 +56,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 const MESSAGES = {
   aborted: "Run aborted.",
   timeout: "Run timed out.",
-  unavailable: "No recording is available for this run.",
+  no_recording: "No recording is available for this run.",
   invalid: "The recording is invalid.",
   failed: "Replay failed.",
 } as const;
@@ -117,7 +117,7 @@ export class ReplayEngine implements ReviewEngine {
           })
         : this.#source);
       if (raw === null || raw === undefined) {
-        return yield end("failed", "no_recording", MESSAGES.unavailable);
+        return yield end("failed", "no_recording", MESSAGES.no_recording);
       }
       const parsed = Recording.safeParse(raw);
       if (!parsed.success) return yield end("failed", "internal", MESSAGES.invalid);

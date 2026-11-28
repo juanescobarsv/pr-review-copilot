@@ -1,4 +1,13 @@
-import { mkdir, mkdtemp, readdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,7 +21,7 @@ import { PROMPT_VERSION } from "@prc/agent/core";
 import { loadDataset, REPO_ROOT } from "./dataset.js";
 import { formatReport, resultsFile, writeSummary } from "./report.js";
 import { engineFactory, fixtureTarget, runEval } from "./runner.js";
-import { EvalEnv, runSuite } from "./suite.js";
+import { EvalEnv, localGitSha, runSuite } from "./suite.js";
 
 const KEY = "sk-test-not-a-real-key";
 const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -375,5 +384,20 @@ describe("report", () => {
       expect(text).toContain(row);
     }
     expect(text).toMatch(/Recall\s+100\.0%\s+>= 60\.0%\s+yes/);
+  });
+});
+
+describe("localGitSha", () => {
+  it("returns the checked-out commit for the repository root", () => {
+    expect(localGitSha(REPO_ROOT)).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("returns null outside a git checkout instead of throwing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "prc-nogit-"));
+    try {
+      expect(localGitSha(dir)).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
