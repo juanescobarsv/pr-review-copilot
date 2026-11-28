@@ -48,3 +48,24 @@ Logged to registry/ideas.md, not applied: the lean-reviewer default, the one-fix
 - Per-IP rate limit (ADR-030 defers).
 - metadataBase in the layout for an absolute OG URL.
 - Fix drizzle-kit resolution; add a seed prebuild.
+
+## v1.2: Playground "stuck on Loading" in the cmux browser (T33)
+
+**Symptom.** In the cmux browser (dev mode), `/playground` kept its Loading skeleton. The streamed HTML contained the form, but the Suspense swap never ran and two hidden elements remained.
+
+**Cause: an environment quirk, not an app bug.** React 19.3 batches streamed Suspense reveals. The inline `$RC` script swaps the fallback (`<template id="B:0">`) for the content (`<div hidden id="S:0">`) only inside `requestAnimationFrame`, using a timestamp `$RT` that is itself set in an rAF callback in the head. A webview that is not painting (a cmux browser pane that is occluded or in a background workspace) never fires rAF, so the swap waits until the pane paints. The two hidden elements are `S:0` and Next's empty metadata outlet.
+
+**Evidence (2026-11-28, Next 16.4.6, React 19.3.0).** Playwright against `/playground`, measured 4 s after `load`:
+
+| Build                     | rAF         | Hidden elements | Skeleton | Form visible |
+| ------------------------- | ----------- | --------------- | -------- | ------------ |
+| `next start` (production) | normal      | 1               | no       | yes          |
+| `next start` (production) | never fires | 2               | yes      | no           |
+| `next dev`                | normal      | 1               | no       | yes          |
+| `next dev`                | never fires | 2               | yes      | no           |
+
+The cmux browser, with the pane visible, loaded the form on both builds: cold load, reload and client navigation. The table proves the mechanism. That the stuck cmux pane was not painting is inferred, because it was not visible when the symptom appeared.
+
+**Decision.** No code change. A normal browser tab paints, and a background tab reveals the content as soon as it paints, so users are not affected. Removing the Suspense boundary would trade streaming for a workaround that only helps non-painting webviews.
+
+**Rule.** Before driving a page with `cmux browser`, keep its pane visible (for example `cmux browser <surface> focus-webview`). If a Suspense fallback is stuck, check `typeof $RT` in `eval` first: `"undefined"` means rAF has not fired.

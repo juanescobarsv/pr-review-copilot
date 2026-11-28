@@ -3,7 +3,7 @@ name: build-project
 description: Stage B. Build the scaffolded project end to end with parallel worktree agents and automatic gates. Run inside the project repo (factory added via --add-dir).
 ---
 
-Orchestrator on opus, effort high. FACTORY=~/Desktop/personal/portfolio/portfolio-factory. PRIVACY rules in CLAUDE.md apply. Update progress with `$FACTORY/scripts/notify.sh phase <label> <0-1>` at each phase and log to docs/build-log.md.
+Orchestrator on opus, effort high. FACTORY=~/Desktop/personal/portfolio/portfolio-factory. PRIVACY rules in CLAUDE.md apply. Update progress with `$FACTORY/scripts/notify.sh phase <label> <0-1>` at each phase and log to docs/build-log.md. During steps 2-5 the bar must track real task progress: after EVERY merged PR run `$FACTORY/scripts/notify.sh task <merged> <total> "<Tnn done · wave>"` (total = task count in docs/plan.md, merged = tasks merged so far; recount from `gh pr list --state merged` if unsure). Never leave the bar at a stale value.
 
 1. **Plan** (architect): docs/architecture.md, docs/plan.md (8-20 task DAG, <= ~400 changed lines each, acceptance criteria, deps), ADRs. Self-critique once; no human gate.
 2. **Foundation** (one implementer, sequential): schema, auth, layout, CI, seed data, observability. Merge before fan-out.
