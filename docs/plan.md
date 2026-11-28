@@ -524,10 +524,11 @@ Checked: no cycles (every dependency points to a lower task ID); no two tasks in
 
 ## v1.1 (enhancement release, 2026-11-28)
 
-Scope fixed by the owner: three tasks, nothing else.
+Scope fixed by the owner: three tasks, nothing else. T32 is a defect found while proving T29/T31.
 
 | Task | Title                                                                  | Deps | Acceptance                                                                                                                                                                                                                                                           |
 | ---- | ---------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T29  | Local quick start works from a fresh clone                             | -    | README commands run unmodified in a clean checkout; the repo-root env file reaches Next, drizzle-kit and the seed; `db:seed` builds workspace packages first; dashboard and playground load in a browser                                                             |
 | T30  | `claude-cli` engine (subscription, headless `claude -p --model haiku`) | -    | New engine kind `claude-cli` for the eval runner (`EVAL_ENGINE`) and local Live mode (`REVIEW_ENGINE`); refused on Vercel; no tools, settings, MCP or session in the subprocess; output parsed with `ReviewResult` through the shared core; tokens and cost recorded |
 | T31  | Real eval baseline through `claude-cli`                                | T30  | Full 24-case dataset v1 run sequentially; `docs/evals.md`, badge and baseline published from the results file, labelled provider `claude-cli` and dated; the deployed demo stays on replay/recorded                                                                  |
+| T32  | `/evals` shows the real baseline after a fresh seed                    | T31  | The seed loads real `v1` results when any model has one (only those models) and the synthetic fixture otherwise; real and synthetic rows never mix                                                                                                                   |

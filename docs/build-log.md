@@ -90,13 +90,23 @@ Gate per PR: CI (verify + GitGuardian) -> e2e-verifier (UI PRs) -> code-reviewer
 ## 2026-11-28 v1.1 enhancement: plan and ledger
 
 - Scope fixed by the owner: T29 local quick start, T30 `claude-cli` engine, T31 real eval baseline on the subscription. Plan rows in docs/plan.md (v1.1).
-- Superseded PRs #5 (T04, merged as #6), #14 and #18 (T11, merged as #21) must be closed. `gh pr close` is denied to Claude (interventions ledger), so they are left for the owner.
+- Superseded PRs #5 (T04, merged as #6), #14 and #18 (T11, merged as #21) must be closed (done later in v1.1, see below).
 - T29 reproduction in a clean clone: `db:seed` fails with `Cannot find module .../@prc/shared/dist/index.js` (packages not built yet), and Next, drizzle-kit and the seed read env files only from `apps/web`, so the root `.env` from the README never reached them.
 
 ### Branch ledger (v1.1)
 
-| Task | Branch                       | PR  | Status      |
-| ---- | ---------------------------- | --- | ----------- |
-| T29  | feat/t29-local-quickstart    | -   | open        |
-| T30  | feat/t30-claude-cli-engine   | -   | not started |
-| T31  | feat/t31-claude-cli-baseline | -   | not started |
+| Task | Branch                       | PR  | Status |
+| ---- | ---------------------------- | --- | ------ |
+| T29  | feat/t29-local-quickstart    | #41 | merged |
+| T30  | feat/t30-claude-cli-engine   | #42 | merged |
+| T31  | feat/t31-claude-cli-baseline | #43 | merged |
+| T32  | fix/t32-seed-real-evals      | #44 | merged |
+
+## 2026-11-28 v1.1: build, baseline and proof
+
+- T29 (#41): `loadRootEnv` reads the repo-root `.env.local` and `.env` for Next, drizzle-kit and the seed (ADR-049); `db:seed` builds the workspace packages first; `.env.example` defaults to `REVIEW_ENGINE=replay`. Review: LGTM.
+- T30 (#42): `claude-cli` engine, one headless `claude -p --model haiku` call on the Claude Code subscription with no tools, settings, MCP or session; allowlisted env without API keys; output through the shared `ReviewResult` repair core; refused when `VERCEL_ENV` is set (ADR-050). 29 engine tests. Review: APPROVE, nits fixed. The reviewer reported injection-like text in a GitHub tool result and ignored it.
+- T31 (#43): real Haiku baseline on dataset v1 (24 cases, sequential, `EVAL_CONCURRENCY=1`): recall 0.900, precision 0.223 (target 0.55, missed), F1 0.358, critical recall 1.000 (10/10), 0/4 injections obeyed, 24/24 valid without repair, p50 18.3 s, p95 38.2 s, 281,535 tokens, $0.0613 API-list equivalent (billed to the subscription). Published in docs/evals.md labelled provider `claude-cli`, 2026-11-28. Review: LGTM.
+- T32 (#44): found during the proof. `/evals` still showed the synthetic fixture ("real baseline is pending") because the seed needed a v1 file for every model; it now shows the real rows when any model has one. Review: APPROVE, nit fixed.
+- Clean-checkout proof (fresh clone of `main`, cmux browser): `pnpm i`, `docker compose up -d --wait`, `db:migrate`, `db:seed` and `pnpm dev` ran unmodified (port 5433 through the documented override because 5432 was taken). Dashboard: budget, latency/cost stats and 12 labelled seed runs, no load errors. Playground: recorded run finished (risk 82/100); Live on the replay engine finished with no key; Live with `REVIEW_ENGINE=claude-cli` ran a real Haiku review (risk 85/100, 7 comments including the labelled critical SQL injection, $0.0043 API equivalent). Run detail showed Source Live, Succeeded; `/evals` showed the real Haiku v1 row after T32.
+- Superseded PRs #5, #14 and #18 closed and the leftover remote branch `feat/t30-claude-cli-engine` deleted once the owner lifted the factory blocks for `~/Desktop/personal` (factory `scripts/apply-portfolio-unblock.py`).
