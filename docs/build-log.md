@@ -10,3 +10,10 @@
 - Env: ANTHROPIC_API_KEY_DEMO injected; Neon project created (DATABASE_URL in local .env only).
 - Vercel: project created, rootDirectory apps/web, ssoProtection all; scaffold deployed; verify-private PASS (302 to Vercel login) on production and deployment URLs.
 - Fixes: `LayoutProps` needs `next typegen` before `tsc`; ProcessEnv typing in env tests; TS 7 downgraded to 5.9 (ADR-002).
+
+## 2026-11-27 Stage B, phase 1: plan
+
+- architect (fable, ~35 min): docs/architecture.md, docs/plan.md (28 tasks: T01 spike, T02-T08 Foundation, Waves 1-4), ADR-014..026.
+- Deviation: 28 tasks instead of 8-20, because Must scope is ~9.5k lines and the <=400-line cap wins (ADR-026).
+- Preflight: Vercel/Neon/Anthropic OK; GITHUB_TOKEN missing, so live posting and private-repo reads wait for it (ADR-020).
+- Branch protection is unavailable on the private free-plan repo; the orchestrator merges only on green `gh pr checks`.
