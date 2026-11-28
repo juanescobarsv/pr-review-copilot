@@ -90,10 +90,13 @@ describe("repo-context server on the coupon fixture", () => {
     ({ client } = await connect(port, fixture.ref, (s) => scopes.push(s)));
   });
 
-  it("lists exactly the three PR tools with no owner or repo inputs", async () => {
+  it("lists exactly the six PRD tools with no owner or repo inputs", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      "find_related_files",
       "get_file_content",
+      "get_ownership",
+      "get_past_review_comments",
       "get_pr_diff",
       "get_pr_overview",
     ]);

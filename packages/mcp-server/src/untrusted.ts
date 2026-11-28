@@ -126,6 +126,8 @@ export interface ResultMeta {
   ref?: "head" | "base";
   fileTruncated?: boolean;
   outputTruncated?: boolean;
+  /** The result is incomplete: the per-run GitHub request budget ran out or a list was cut. */
+  truncated?: boolean;
   /** Rows of this page cut at their character cap (each carries the line-cut marker). */
   linesCut?: number;
 }
