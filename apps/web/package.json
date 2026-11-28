@@ -19,6 +19,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@neondatabase/serverless": "^1.2.1",
+    "@prc/mcp-server": "workspace:*",
     "@prc/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "next": "16.4.6",

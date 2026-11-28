@@ -1,0 +1,6 @@
+# Default owners
+*                 @fixture-org/platform
+
+/src/orders/      @fixture-org/orders
+/src/products/    @fixture-org/catalog
+/src/coupons/     @fixture-org/growth

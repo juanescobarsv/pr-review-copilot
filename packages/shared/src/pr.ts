@@ -15,6 +15,7 @@ export type ChangedFileStatus = z.infer<typeof ChangedFileStatus>;
 export const GitSha = z
   .string()
   .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/, { message: "Invalid git SHA" });
+export type GitSha = z.infer<typeof GitSha>;
 
 /** A repository-relative path: no absolute paths, `.`/`..` segments, NUL or newlines. */
 export const RepoPath = z

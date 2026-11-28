@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { ReviewEngineInput } from "./engine.js";
 import { RunEvent } from "./events.js";
-import { ChangedFile } from "./pr.js";
+import { ChangedFile, type GitSha } from "./pr.js";
 import { DEFAULT_RUN_LIMITS, RunLimits } from "./run.js";
 
 const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -19,7 +20,7 @@ const events: RunEvent[] = [
     type: "pr.loaded",
     t: 10,
     title: "T",
-    headSha: "abc",
+    headSha: "a".repeat(40),
     fileCount: 2,
     additions: 3,
     deletions: 1,
@@ -81,6 +82,18 @@ describe("RunEvent", () => {
     for (const errorCode of ["engine_unavailable", "orphaned"]) {
       expect(RunEvent.safeParse({ ...fin, status: "failed", errorCode }).success).toBe(true);
     }
+  });
+
+  it("requires full SHAs in pr.loaded", () => {
+    const loaded = events.find((e) => e.type === "pr.loaded");
+    expect(RunEvent.safeParse({ ...loaded, headSha: "abc" }).success).toBe(false);
+    expect(RunEvent.safeParse({ ...loaded, headSha: "A".repeat(40) }).success).toBe(false);
+    expect(RunEvent.safeParse({ ...loaded, baseSha: "nope" }).success).toBe(false);
+    expect(RunEvent.safeParse({ ...loaded, baseSha: "b".repeat(40) }).success).toBe(true);
+  });
+
+  it("types the engine input head SHA as GitSha", () => {
+    expectTypeOf<ReviewEngineInput["headSha"]>().toEqualTypeOf<GitSha>();
   });
 
   it("requires t", () => {

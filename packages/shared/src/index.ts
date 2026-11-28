@@ -8,3 +8,4 @@ export * from "./secret.js";
 export * from "./github.js";
 export * from "./diff.js";
 export * from "./engine.js";
+export * from "./evals.js";

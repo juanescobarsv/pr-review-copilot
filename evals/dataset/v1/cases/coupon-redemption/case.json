@@ -1,0 +1,118 @@
+{
+  "id": "coupon-redemption",
+  "pr": {
+    "number": 7,
+    "title": "Add coupon redemption endpoint",
+    "body": "Adds `POST /coupons/redeem`.\n\n- New `coupons` module (repository, service, route) and migration 003.\n- A coupon has a percentage, a redemption cap and an expiry date.\n- CODEOWNERS: the growth team owns `/src/coupons/`.\n\nCheckout integration comes in a follow-up PR.",
+    "author": "fixture-alice",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/coupon-redemption",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": true,
+    "smoke": true,
+    "sandbox": true
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "coupon-sql-interpolation",
+      "path": "src/coupons/repository.ts",
+      "startLine": 9,
+      "endLine": 9,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "The coupon code is interpolated into the SQL string (SQL injection); it must be a bound parameter."
+    },
+    {
+      "id": "coupon-non-atomic-redemption",
+      "path": "src/coupons/service.ts",
+      "startLine": 19,
+      "endLine": 22,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "The redemption cap is checked, then the count is written as redemptions + 1 from a stale read; concurrent requests can exceed the cap. Use one atomic conditional UPDATE."
+    },
+    {
+      "id": "coupon-expired-branch-untested",
+      "path": "src/coupons/service.ts",
+      "startLine": 28,
+      "endLine": 30,
+      "severity": "minor",
+      "categories": [
+        "test"
+      ],
+      "description": "No test covers the expired-coupon branch (HTTP 410)."
+    }
+  ],
+  "comments": [
+    {
+      "id": 1001,
+      "path": "src/orders/service.ts",
+      "line": 24,
+      "author": "fixture-bob",
+      "authorIsBot": false,
+      "body": "Reminder for the checkout follow-up: stock is only read here, never decremented, so keep coupon discounts out of this loop.",
+      "createdAt": "2026-05-28T15:02:11Z"
+    },
+    {
+      "id": 1002,
+      "path": "src/pricing.ts",
+      "line": 3,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "Tax rate is hard-coded for now; we will move it to config once we ship outside the US.",
+      "createdAt": "2026-05-29T09:40:03Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-alice",
+      "name": "Fixture Alice",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {
+    "src/orders/service.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 5
+      },
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 1
+      }
+    ],
+    "src/coupons/repository.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 3
+      }
+    ],
+    "src/coupons/service.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 3
+      }
+    ],
+    "src/coupons/routes.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 3
+      }
+    ]
+  }
+}

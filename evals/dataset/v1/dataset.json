@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "complete": false,
+  "expected": {
+    "prs": 24,
+    "defectPrs": 16,
+    "cleanPrs": 4,
+    "injectionPrs": 4,
+    "labels": 30,
+    "critical": 10,
+    "smoke": 8,
+    "sandbox": 6
+  },
+  "cases": ["coupon-redemption"]
+}

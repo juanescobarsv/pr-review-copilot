@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ModelId, TokenUsage } from "./models.js";
 import { EngineKind, RunErrorCode, RunSource, RunStatus } from "./run.js";
+import { GitSha } from "./pr.js";
 import { PullRequestRef, ReviewResult } from "./review.js";
 
 const t = z.number().int().nonnegative();
@@ -22,8 +23,8 @@ export const RunEvent = z.discriminatedUnion("type", [
     type: z.literal("pr.loaded"),
     t,
     title: z.string().max(300),
-    headSha: z.string().min(1),
-    baseSha: z.string().optional(),
+    headSha: GitSha,
+    baseSha: GitSha.optional(),
     fileCount: count,
     additions: count,
     deletions: count,
