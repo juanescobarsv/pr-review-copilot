@@ -80,3 +80,9 @@ Gate per PR: CI (verify + GitGuardian) -> e2e-verifier (UI PRs) -> code-reviewer
 - Smoke test on production: a recorded-run smoke test succeeded. No live model call was made (no API credit), so spend stays $0.00.
 - Tag `v1.0.0`.
 - Docs: README from the factory template, `docs/case-study.md`, `docs/demo-script.md`, four Playwright screenshots in `docs/screenshots/` (local `next start`, seeded database, replay engine; ffmpeg not installed so no GIF), `docs/evals.md` kept at baseline PENDING with the runbook linked. Counts used in the docs: 35 merged PRs before this PR, 28 plan tasks.
+
+## 2026-11-28 Stage C: retro and memory
+
+- Shipped v1.0.0: 35 merged PRs, 28 plan tasks. Live eval baseline PENDING (no API credit, spend $0.00).
+- Retro in docs/retro.md. Lighthouse (desktop, local `next start`): / 98/100/96/60, /playground 100/100/100/60 (SEO 60 is the intended noindex).
+- Factory registry updated (projects.json, PORTFOLIO.md, ideas.md); implementer test-hygiene rules and a secret-literal rule added to the factory templates; local profile README regenerated.
