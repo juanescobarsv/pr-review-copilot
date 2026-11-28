@@ -12,6 +12,8 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
+    "evals": "pnpm --filter @prc/evals evals",
+    "evals:gate": "pnpm --filter @prc/evals evals:gate",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

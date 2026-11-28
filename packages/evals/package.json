@@ -1,0 +1,40 @@
+{
+  "name": "@prc/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "evals": "vitest run -c vitest.evals.config.ts",
+    "evals:validate": "tsx src/validate-dataset.ts",
+    "evals:sandbox-sync": "tsx src/sandbox-sync.ts",
+    "evals:record": "tsx src/record.ts",
+    "evals:gate": "tsx src/gate.ts",
+    "evals:publish": "tsx src/publish.ts"
+  },
+  "dependencies": {
+    "@prc/agent": "workspace:*",
+    "@prc/mcp-server": "workspace:*",
+    "@prc/shared": "workspace:*",
+    "octokit": "^5.0.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
