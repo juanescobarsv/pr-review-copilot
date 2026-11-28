@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { loadRootEnv } from "./src/lib/root-env";
+
+// The README keeps one `.env` at the repo root; Next itself only reads apps/web.
+loadRootEnv();
 
 const nextConfig: NextConfig = {
   /* config options here */

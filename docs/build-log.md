@@ -86,3 +86,17 @@ Gate per PR: CI (verify + GitGuardian) -> e2e-verifier (UI PRs) -> code-reviewer
 - Shipped v1.0.0: 35 merged PRs, 28 plan tasks. Live eval baseline PENDING (no API credit, spend $0.00).
 - Retro in docs/retro.md. Lighthouse (desktop, local `next start`): / 98/100/96/60, /playground 100/100/100/60 (SEO 60 is the intended noindex).
 - Factory registry updated (projects.json, PORTFOLIO.md, ideas.md); implementer test-hygiene rules and a secret-literal rule added to the factory templates; local profile README regenerated.
+
+## 2026-11-28 v1.1 enhancement: plan and ledger
+
+- Scope fixed by the owner: T29 local quick start, T30 `claude-cli` engine, T31 real eval baseline on the subscription. Plan rows in docs/plan.md (v1.1).
+- Superseded PRs #5 (T04, merged as #6), #14 and #18 (T11, merged as #21) must be closed. `gh pr close` is denied to Claude (interventions ledger), so they are left for the owner.
+- T29 reproduction in a clean clone: `db:seed` fails with `Cannot find module .../@prc/shared/dist/index.js` (packages not built yet), and Next, drizzle-kit and the seed read env files only from `apps/web`, so the root `.env` from the README never reached them.
+
+### Branch ledger (v1.1)
+
+| Task | Branch                       | PR  | Status      |
+| ---- | ---------------------------- | --- | ----------- |
+| T29  | feat/t29-local-quickstart    | -   | open        |
+| T30  | feat/t30-claude-cli-engine   | -   | not started |
+| T31  | feat/t31-claude-cli-baseline | -   | not started |

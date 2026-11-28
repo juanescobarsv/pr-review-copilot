@@ -193,3 +193,7 @@ CODEOWNERS is located from the cached tree. Budget exhaustion degrades to `trunc
 ## ADR-048 OpenAPI is generated from the shared Zod schemas (2026-11-28)
 
 `docs/openapi.json` is generated with `z.toJSONSchema(..., { io: "input" })` (transforms on `prUrl` and `byoKey`) and committed; a vitest comparison fails on drift (`UPDATE_OPENAPI=1` regenerates). The posting UI shows only fixed `REFUSAL_MESSAGES` text keyed by the route's `reason`; eligibility is computed server-side on run detail, while the stale-head check stays authoritative at post time (T28, #35; see ADR-034).
+
+## ADR-049 One repo-root .env for the app, drizzle-kit and the seed (2026-11-28)
+
+Next reads env files only from `apps/web`, and drizzle-kit and `tsx` run with `apps/web` as their working directory, so the README's root `.env` never reached them. `loadRootEnv()` (dotenv, no override) loads the root `.env.local` and `.env` in all three. Values already in the environment (Vercel, CI, the shell) win, and nothing changes on Vercel, where no such file exists. `db:seed` builds the workspace packages through turbo first, so it works on a fresh clone (T29).

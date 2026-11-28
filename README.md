@@ -73,18 +73,19 @@ The project was built by an orchestrated set of Claude agents under the factory 
 
 ## Run locally in under 5 minutes
 
-Needs Node 22+, pnpm and Docker.
+Needs Node 22+, pnpm and Docker. Run everything from the repo root; one `.env` at the root configures the app, drizzle-kit and the seed script.
 
 ```bash
 pnpm i && cp .env.example .env
-# set DATABASE_URL=postgres://prc:prc@localhost:5432/prc and DATABASE_URL_TEST=postgres://prc:prc@localhost:5432/postgres
-docker compose up -d
+# in .env set DATABASE_URL=postgres://prc:prc@localhost:5432/prc
+#        and DATABASE_URL_TEST=postgres://prc:prc@localhost:5432/postgres
+docker compose up -d --wait
 pnpm --filter @prc/web db:migrate
-pnpm --filter @prc/web db:seed
-pnpm dev
+pnpm --filter @prc/web db:seed   # builds the workspace packages first
+pnpm dev                         # http://localhost:3000
 ```
 
-No model key is needed with `REVIEW_ENGINE=replay` and `GITHUB_ADAPTER=fixture`. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, map another host port in your own compose override. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
+The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground runs the recorded sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, create a `docker-compose.override.yml` with `services: { db: { ports: !override ["5433:5432"] } }` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 
 ## Docs
 

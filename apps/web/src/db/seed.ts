@@ -185,7 +185,8 @@ export async function seedDatabase(db: Db, options: SeedOptions = {}): Promise<S
 }
 
 async function main(): Promise<void> {
-  await import("dotenv/config");
+  const { loadRootEnv } = await import("../lib/root-env");
+  loadRootEnv();
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
   const { createDb } = await import("./client");
