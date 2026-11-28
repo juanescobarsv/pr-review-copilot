@@ -19,6 +19,10 @@ describe("parsePullRequestUrl", () => {
     "https://github.com/a/b/issues/1",
     "https://github.com/a/b/pull/0",
     "not a url",
+    "https://github.com/../b/pull/1",
+    "https://github.com/a/../pull/1",
+    "https://github.com/a/b/pull/2147483648",
+    `https://github.com/${"a".repeat(40)}/b/pull/1`,
   ])("rejects %s", (url) => {
     expect(parsePullRequestUrl(url)).toBeNull();
   });

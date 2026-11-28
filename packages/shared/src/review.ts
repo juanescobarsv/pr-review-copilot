@@ -43,9 +43,17 @@ export type ReviewResult = z.infer<typeof ReviewResult>;
 
 /** A GitHub pull request reference, e.g. parsed from a URL. */
 export const PullRequestRef = z.object({
-  owner: z.string().min(1),
-  repo: z.string().min(1),
-  number: z.number().int().positive(),
+  owner: z
+    .string()
+    .min(1)
+    .max(39)
+    .refine((v) => v !== "." && v !== "..", { message: "Invalid owner" }),
+  repo: z
+    .string()
+    .min(1)
+    .max(100)
+    .refine((v) => v !== "." && v !== "..", { message: "Invalid repo" }),
+  number: z.number().int().positive().max(2147483647),
 });
 export type PullRequestRef = z.infer<typeof PullRequestRef>;
 
