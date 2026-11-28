@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { BudgetStatus } from "@prc/shared";
+import { Skeleton } from "@/components/dashboard/dashboard";
 import { getDb } from "@/db/client";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { listSamples } from "@/server/samples";
@@ -28,7 +29,7 @@ export default function PlaygroundPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-8">
       <h1 className="text-3xl font-semibold tracking-tight">Playground</h1>
-      <Suspense fallback={<p role="status">Loading</p>}>
+      <Suspense fallback={<Skeleton label="Loading playground" height="h-64" />}>
         <Playground />
       </Suspense>
     </main>
