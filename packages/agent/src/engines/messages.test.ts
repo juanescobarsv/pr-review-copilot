@@ -19,7 +19,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { PROMPT_VERSION } from "../core/index.js";
 import { contractInput, engineContract, expectNoKey, failingGitHubPort } from "../testing/index.js";
-import { createMessagesEngine, type MessagesClient } from "./messages.js";
+import { createMessagesEngine, TOOL_ALLOWLIST, type MessagesClient } from "./messages.js";
 
 const DATASET = join(dirname(fileURLToPath(import.meta.url)), "../../../../evals/dataset/v1");
 
@@ -153,11 +153,9 @@ describe("MessagesLoopEngine", () => {
     // Cache breakpoints: last tool and only the newest tool result.
     const first = calls[0];
     expect(first?.tools?.at(-1)).toHaveProperty("cache_control");
-    expect(first?.tools?.map((t) => (t as { name: string }).name).sort()).toEqual([
-      "get_file_content",
-      "get_pr_diff",
-      "get_pr_overview",
-    ]);
+    expect(first?.tools?.map((t) => (t as { name: string }).name).sort()).toEqual(
+      [...TOOL_ALLOWLIST].sort(),
+    );
     const marked = (c: MessageCreateParamsNonStreaming) =>
       JSON.stringify(c.messages).split("cache_control").length - 1;
     expect(marked(calls[1] as never)).toBe(1);
