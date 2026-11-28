@@ -125,7 +125,7 @@ describe("other API contracts", () => {
       owner: "a",
       repo: "b",
       prNumber: 1,
-      headSha: "abc",
+      headSha: "a".repeat(40),
       source: "live",
       engine: "messages",
       model: "claude-haiku-5-5",
@@ -163,7 +163,7 @@ describe("other API contracts", () => {
       ],
       post: {
         status: "posted",
-        headSha: "abc",
+        headSha: "a".repeat(40),
         commentIdxs: [0],
         githubReviewId: 7,
         htmlUrl: "https://github.com/a/b/pull/1#r",
@@ -172,6 +172,9 @@ describe("other API contracts", () => {
     };
     expect(RunDetail.safeParse(detail).success).toBe(true);
     expect(RunDetail.safeParse({ ...detail, post: null }).success).toBe(true);
+    // A run that failed before pr.loaded has no head SHA.
+    expect(RunDetail.safeParse({ ...detail, headSha: null }).success).toBe(true);
+    expect(RunDetail.safeParse({ ...detail, headSha: "abc" }).success).toBe(false);
   });
 
   it("requires at least one comment index to post", () => {

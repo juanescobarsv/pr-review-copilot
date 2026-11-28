@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DEFAULT_MODEL, ModelId, TokenUsage } from "./models.js";
 import { EngineKind, KeySource, RunErrorCode, RunSource, RunStatus } from "./run.js";
 import { parsePullRequestUrl, ReviewResult } from "./review.js";
+import { GitSha } from "./pr.js";
 import { Secret } from "./secret.js";
 
 const nonEmpty = z.string().min(1);
@@ -90,7 +91,7 @@ export type ToolCallRecord = z.infer<typeof ToolCallRecord>;
 /** Posting state of a run (posted_reviews row). */
 export const PostState = z.object({
   status: z.enum(["pending", "posted", "failed"]),
-  headSha: z.string(),
+  headSha: GitSha,
   commentIdxs: z.array(z.number().int().nonnegative()),
   githubReviewId: z.number().int().nullable(),
   htmlUrl: z.string().nullable(),
@@ -104,7 +105,7 @@ export const RunSummary = z.object({
   owner: nonEmpty,
   repo: nonEmpty,
   prNumber: z.number().int().positive(),
-  headSha: z.string(),
+  headSha: GitSha.nullable(),
   source: RunSource,
   engine: EngineKind,
   model: ModelId,
