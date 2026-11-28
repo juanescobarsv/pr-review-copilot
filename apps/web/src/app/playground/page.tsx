@@ -29,7 +29,9 @@ export default function PlaygroundPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-8">
       <h1 className="text-3xl font-semibold tracking-tight">Playground</h1>
-      <Suspense fallback={<Skeleton label="Loading playground" height="h-64" />}>
+      {/* Same height as the loaded budget line and form (444 px below sm, 324 px from sm), so the
+          swap causes no layout shift (Lighthouse mobile CLS was 0.08 with h-64). */}
+      <Suspense fallback={<Skeleton label="Loading playground" height="h-[444px] sm:h-[324px]" />}>
         <Playground />
       </Suspense>
     </main>

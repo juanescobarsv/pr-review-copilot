@@ -73,7 +73,7 @@ The project was built by an orchestrated set of Claude agents under the factory 
 
 ## Run locally in under 5 minutes
 
-Needs Node 22+, pnpm and Docker. Run everything from the repo root; one `.env` at the root configures the app, drizzle-kit and the seed script.
+Needs Node 22.12+, pnpm and Docker. Run everything from the repo root; one `.env` at the root configures the app, drizzle-kit and the seed script.
 
 ```bash
 pnpm i && cp .env.example .env

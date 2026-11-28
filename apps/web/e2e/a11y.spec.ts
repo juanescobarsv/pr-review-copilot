@@ -1,7 +1,25 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// @axe-core/playwright is not a dependency (and none may be added here), so this asserts the
-// structural basics axe would flag first: landmarks, one h1, names on every control, focus ring.
+// axe-core (WCAG 2.0/2.1/2.2 A and AA rules) on every route, light and dark, plus structural checks
+// axe does not cover: one h1, a main navigation, a visible focus ring.
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function axeViolations(page: Page, path: string): Promise<string[]> {
+  await page.goto(path);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  return scan(page, path);
+}
+
+async function scan(page: Page, label: string): Promise<string[]> {
+  const { violations, passes } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(passes.length, `${label}: axe evaluated no rules`).toBeGreaterThan(10);
+  return violations.map(
+    (v) =>
+      `${label} ${v.id} (${v.impact ?? "n/a"}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+  );
+}
 
 async function runPath(page: Page): Promise<string> {
   await page.goto("/");
@@ -67,6 +85,23 @@ test("pages expose landmarks, one h1 and named controls", async ({ page }) => {
   const run = await runPath(page);
   for (const path of ["/", "/playground", "/evals", run]) await auditStructure(page, path);
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`axe finds no WCAG A/AA violations on any route (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const run = await runPath(page);
+    const found: string[] = [];
+    for (const path of ["/", "/playground", "/evals", run, "/does-not-exist"]) {
+      found.push(...(await axeViolations(page, path)));
+    }
+    // The busiest state: a finished recorded review with its trace, findings and post panel.
+    await page.goto("/playground");
+    await page.getByRole("button", { name: "Run review" }).click();
+    await expect(page.getByText("Risk score")).toBeVisible({ timeout: 30_000 });
+    found.push(...(await scan(page, "/playground (finished review)")));
+    expect(found).toEqual([]);
+  });
+}
 
 test("keyboard focus is visible", async ({ page }) => {
   await page.goto("/");
