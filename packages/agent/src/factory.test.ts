@@ -14,13 +14,12 @@ import { sampleRecording } from "./testing/fixtures.js";
 
 const deps = { github: failingGitHubPort() };
 
-async function collect(kind: "agent-sdk" | "replay"): Promise<RunEvent[]> {
+async function collect(kind: "replay"): Promise<RunEvent[]> {
   const out: RunEvent[] = [];
   for await (const e of createEngine(kind).run(contractInput(), deps)) out.push(e);
   return out;
 }
 
-engineContract("agent-sdk stub", () => createEngine("agent-sdk"));
 engineContract("factory replay", () => createEngine("replay", { recording: sampleRecording() }));
 
 describe("createEngine", () => {
@@ -30,25 +29,6 @@ describe("createEngine", () => {
     expect(createEngine("replay").kind).toBe("replay");
     expect(createEngine("replay", { recording: sampleRecording() })).toBeInstanceOf(ReplayEngine);
   });
-
-  it.each(["agent-sdk"] as const)(
-    "the %s stub yields exactly one failed engine_unavailable run.finished",
-    async (kind) => {
-      const events = await collect(kind);
-      expect(events).toHaveLength(1);
-      const [e] = events;
-      expect(e).toMatchObject({
-        type: "run.finished",
-        status: "failed",
-        errorCode: "engine_unavailable",
-        turns: 0,
-        costUsd: 0,
-      });
-      if (e?.type === "run.finished") {
-        expect(e.errorMessage?.length).toBeLessThanOrEqual(1000);
-      }
-    },
-  );
 
   it("replay without a recording fails the run with engine_unavailable instead of throwing", async () => {
     const events = await collect("replay");
