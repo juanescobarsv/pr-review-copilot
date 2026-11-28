@@ -72,3 +72,11 @@ Gate per PR: CI (verify + GitGuardian) -> e2e-verifier (UI PRs) -> code-reviewer
 ### Harden
 
 - #34 run settlement, messages engine, SDK tool policy: server key checked before createRun/reserve; setup failures release the reservation once; a crash after PR load charges the cap; explicit `disallowedTools`; unparseable 429 maps to client `rate_limited`; ADR-030 recorded.
+
+## 2026-11-28 Harden, Ship and Docs
+
+- Harden: #34 (run settlement, messages engine, SDK tool policy) and #38 (error boundaries, og image, focus ring, a11y e2e); see the Harden list above.
+- Ship: production deployed to https://pr-review-copilot-gilt.vercel.app with Deployment Protection ON; `verify-private` PASS on the production and deployment URLs.
+- Smoke test on production: a recorded-run smoke test succeeded. No live model call was made (no API credit), so spend stays $0.00.
+- Tag `v1.0.0`.
+- Docs: README from the factory template, `docs/case-study.md`, `docs/demo-script.md`, four Playwright screenshots in `docs/screenshots/` (local `next start`, seeded database, replay engine; ffmpeg not installed so no GIF), `docs/evals.md` kept at baseline PENDING with the runbook linked. Counts used in the docs: 35 merged PRs before this PR, 28 plan tasks.

@@ -1,0 +1,41 @@
+# Case study: PR Review Copilot
+
+Private project. The live demo (https://pr-review-copilot-gilt.vercel.app) is behind Vercel Deployment Protection; access on request.
+
+## Problem
+
+Small teams queue PRs behind one senior reviewer whose first pass goes to mechanical defects (missing `await`, unvalidated input, missing tests). Automated reviewers tend to fail on noise and on unknown quality. The PRD hypothesis is tested with this project's own numbers, so measurement is a product feature, not an afterthought ([prd.md](prd.md)).
+
+## Approach
+
+One Next.js 16 app streams a review over a single `POST /api/runs` request (ADR-016). A `ReviewEngine` interface (ADR-014) drives the model through six read-only MCP tools bound to one pull request. Output is parsed with the shared `ReviewResult` Zod schema, persisted in Postgres, and can be posted by an explicit human action. The same engine serves the web app, the e2e suite (replay) and the eval runner. Diagram and data flow: [architecture.md](architecture.md).
+
+## Key decisions
+
+- Agent runtime: the Agent SDK deploys and spawns in a Vercel function, but no live turn could be proven without API credit, so production uses the Messages loop and the SDK serves evals and local use (ADR-010, ADR-015, ADR-027).
+- Budget guard in Postgres instead of Upstash, reserving the per-run cap and reconciling to actual cost (ADR-005, ADR-018, ADR-032). No per-IP limit in v1 (ADR-030).
+- Vercel Deployment Protection is the only auth boundary (ADR-009).
+- Read and write GitHub ports are separate; anchors are new-side hunk lines (ADR-019); request budget of 50 per run (ADR-031).
+- Core validation never rewrites content or drops findings silently (ADR-041).
+- Eval scoring is deterministic and one-to-one (ADR-012, ADR-025, ADR-040); the CI gate replays recordings and needs no key, and `publish` is the only writer of scores (ADR-029).
+- Seed, recorded and synthetic data are always labelled and excluded from stats (ADR-022, ADR-036).
+- OpenAPI is generated from the shared Zod schemas (ADR-048).
+
+## Security
+
+- Untrusted input: diffs, comments and file text are data. The MCP server wraps them in untrusted blocks with per-server nonce delimiters (ADR-038), guards paths, and context tools never probe for files (ADR-047). Four of the 24 eval PRs are prompt-injection cases; the gate fails if any is obeyed.
+- Read-only tools: every tool exposed to the agent only reads; the SDK engine sets explicit allowed and disallowed tool lists, and a test asserts the full `TOOL_ALLOWLIST`.
+- Posting: the only write is a COMMENT-only review to an allowlisted repo (`GITHUB_POST_ALLOWLIST`, empty disables posting), with refusal reasons (ADR-034), neutralised payloads and one atomic claim for idempotency (ADR-042).
+- Budget guard: the server key is checked before a run is created, the cap is reserved first and reconciled after, and setup failures release the reservation once (ADR-032, PR #34).
+- Privacy: the repo, sandbox repo and every deployment are private; `verify-private` passed on the production and deployment URLs (see [build-log.md](build-log.md)). Secrets live only in gitignored `.env` and Vercel.
+
+## Built with agents
+
+Real figures from `gh pr list --state merged` and the build log: 35 merged PRs before this docs PR, 28 plan tasks, tag v1.0.0. Reviewer findings that blocked merges: ReDoS in PRs #25 and #28, run and budget settlement fixes in #34, and GitGuardian findings during Foundation (PR #5 was replaced by #6). Foundation tasks T01-T07 took 8 review loops in total. Details per PR are in [build-log.md](build-log.md).
+
+## What is pending
+
+- Live eval baseline: needs API credit. Until then the badge reads "baseline pending" and the F1 gate check is skipped. Runbook: [evals.md](evals.md).
+- Real recordings (playground coupon sample and the replay-gate recordings): need API credit. Today's sample is synthetic and labelled.
+- Live GitHub reads and posting, and the sandbox repo sync: need `GITHUB_TOKEN` (ADR-020, ADR-045).
+- Not yet measured on real runs: Lighthouse, p95 latency, cost per request, 3-trial two-model scores.

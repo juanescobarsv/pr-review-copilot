@@ -1,15 +1,101 @@
 # PR Review Copilot
 
-A pull request reviewer built on the Claude Agent SDK. A custom MCP server gives it repo context, and it returns Zod-validated, line-level findings with a risk score. An eval suite measures precision and recall on seeded buggy PRs.
+A pull request reviewer on the Claude Agent SDK and a custom MCP server. It returns Zod-validated, line-level findings with a 0-100 risk score, and an eval suite measures it on seeded buggy PRs.
 
-> Status: scaffolded. See [docs/prd.md](docs/prd.md) for scope; the README is completed in Stage B.
+![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.0.0-blue)
 
-## Quick start
+> **Private project.** This repository is private and nothing is published externally. The live demo is behind Vercel Deployment Protection, so it needs a Vercel login with access: https://pr-review-copilot-gilt.vercel.app (access on request). The screenshots below were taken against a local build with seeded data.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Why this exists
+
+Small teams queue PRs behind one senior reviewer whose first pass goes to mechanical defects. Review bots fail on noise and unknown quality. This project builds a repo-aware reviewer and treats its measurement (precision, recall, cost, latency) as part of the product. See [docs/case-study.md](docs/case-study.md).
+
+## Features
+
+- Streams a review over one `POST /api/runs` request (SSE) with a live trace of tool calls.
+- Six read-only MCP tools bound to a single PR; PR content is treated as untrusted data.
+- Every model output is parsed with the `ReviewResult` Zod schema; invalid output gets one repair turn.
+- Optional posting of selected findings as a COMMENT-only review to an allowlisted repo, idempotent through one atomic claim.
+- Daily budget guard in Postgres (reserve, then reconcile to actual cost) plus a per-run cap.
+- Dashboard with latency, cost and cache-read statistics; run detail pages; `/evals` page.
+- Eval suite: 24 seeded PRs, deterministic scoring, a replay CI gate and a published badge.
+
+## Architecture
+
+Full description in [docs/architecture.md](docs/architecture.md), which holds the Mermaid diagram of every component and trust boundary. Summary:
+
+- `apps/web`: Next.js 16 App Router (dashboard, playground, run detail, evals, run and post routes).
+- `packages/shared`: Zod contracts used by every package.
+- `packages/mcp-server`: `repo-context` MCP server, GitHub read adapter, fixture adapter, cache.
+- `packages/agent`: `ReviewEngine` seam with `agent-sdk`, `messages` and `replay` engines.
+- `packages/evals` and `evals/dataset/v1`: runner, scoring, gate, badge and publisher.
+
+Key decisions (ADR log in [docs/decisions.md](docs/decisions.md)): Messages loop in production, Agent SDK for evals and local (ADR-027); budget guard in Postgres (ADR-005, ADR-018, ADR-032); Vercel Deployment Protection as the only auth boundary (ADR-009); untrusted-block nonce delimiters (ADR-038); atomic posting claim (ADR-042).
+
+## Screenshots
+
+Taken with Playwright against a local `next start` with the seeded database and the replay engine. Seed and recorded data are labelled in the UI; the numbers in them are not measurements of the model.
+
+| Playground after a recorded run                | Run detail                                     | Evals                                |
+| ---------------------------------------------- | ---------------------------------------------- | ------------------------------------ |
+| ![Playground](docs/screenshots/playground.png) | ![Run detail](docs/screenshots/run-detail.png) | ![Evals](docs/screenshots/evals.png) |
+
+A GIF recording is planned; the storyboard is in [docs/demo-script.md](docs/demo-script.md).
+
+## Tech stack
+
+- App: Next.js 16, React 19, Tailwind 4, TypeScript 5.9 strict.
+- Agent: Claude Agent SDK, Anthropic Messages API, `@modelcontextprotocol/sdk`, Zod.
+- Data: Postgres (Neon in the cloud, Docker locally), Drizzle.
+- Quality: Vitest, Playwright, ESLint, Prettier, OpenTelemetry spans.
+- Tooling: pnpm workspaces, Turborepo, GitHub Actions, Vercel.
+
+## Quality
+
+| Metric                        | Value                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Tests / coverage              | Run `pnpm test`; CI runs typecheck, lint, tests, build and e2e on every PR                                                   |
+| Eval results                  | **PENDING.** No live baseline exists yet (no API credit). Badge reads "baseline pending". See [docs/evals.md](docs/evals.md) |
+| Lighthouse                    | Not measured yet                                                                                                             |
+| p95 latency, cost per request | Not measured on real runs yet. The dashboard figures in the screenshots are labelled seed data                               |
+
+## Built with agents
+
+The project was built by an orchestrated set of Claude agents under the factory workflow: an architect wrote the PRD-derived plan, builders implemented one task per PR, and each PR went through CI, an e2e verifier for UI changes, and a code reviewer plus a security reviewer before a squash merge. The owner made the product and spend decisions and resolved blockers. Real numbers, from `gh pr list --state merged` and [docs/build-log.md](docs/build-log.md):
+
+- 35 merged PRs at the time of writing (before this docs PR); tag `v1.0.0`.
+- 28 plan tasks (ADR-026 explains why 28 and not fewer).
+- Review loops on Foundation tasks T01-T07: 8 loops across 7 tasks.
+- Reviewer blockers caught before merge: ReDoS findings in PRs #25 and #28, run and budget settlement fixes in PR #34, and GitGuardian findings during Foundation (a CI test password in an intermediate commit, which led to PR #5 being replaced by #6).
+- Build-log entries: Stage A, Stage B phases 1-3 and Harden, Ship and Docs.
+
+## Run locally in under 5 minutes
+
+Needs Node 22+, pnpm and Docker.
 
 ```bash
-pnpm install
-cp .env.example .env   # fill DATABASE_URL and ANTHROPIC_API_KEY_DEMO
+pnpm i && cp .env.example .env
+# set DATABASE_URL=postgres://prc:prc@localhost:5432/prc and DATABASE_URL_TEST=postgres://prc:prc@localhost:5432/postgres
+docker compose up -d
+pnpm --filter @prc/web db:migrate
+pnpm --filter @prc/web db:seed
 pnpm dev
 ```
 
-`pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`
+No model key is needed with `REVIEW_ENGINE=replay` and `GITHUB_ADAPTER=fixture`. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, map another host port in your own compose override. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
+
+## Docs
+
+[Case study](docs/case-study.md) | [Evals and runbook](docs/evals.md) | [Architecture](docs/architecture.md) | [Decisions](docs/decisions.md) | [Build log](docs/build-log.md) | [Demo script](docs/demo-script.md)
+
+## Trade-offs and what I would do next
+
+- Production uses the Messages loop because the Agent SDK could not be proven live without API credit (ADR-027). Funding a key allows switching.
+- No per-IP rate limit: the global daily budget is the abuse cap behind Deployment Protection (ADR-030).
+- Next: publish the live baseline for both models, record real runs, label two known unlabelled defects in the dataset, and run 3-trial evals.
+
+## Author
+
+Juan Escobar

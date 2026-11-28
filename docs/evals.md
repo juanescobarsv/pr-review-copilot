@@ -3,7 +3,7 @@
 How PR Review Copilot is measured, how the CI gate works, and the current published scores.
 
 **Status: the live baseline is PENDING.** The demo key has had no API credit since T01 (ADR-027),
-so no real model run has been made. Nothing below is a score until the generated section says
+so no real model run has been made. The runbook is [below](#runbook-producing-the-live-baseline). Nothing below is a score until the generated section says
 "published". Every number in that section is written by `evals:publish` from a committed results
 file; none is typed by hand, and a test fails if the section, the badge or `evals/baseline.json`
 drift from the results.
