@@ -54,12 +54,12 @@ A GIF recording is planned; the storyboard is in [docs/demo-script.md](docs/demo
 
 ## Quality
 
-| Metric                        | Value                                                                                                                        |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Tests / coverage              | Run `pnpm test`; CI runs typecheck, lint, tests, build and e2e on every PR                                                   |
-| Eval results                  | **PENDING.** No live baseline exists yet (no API credit). Badge reads "baseline pending". See [docs/evals.md](docs/evals.md) |
-| Lighthouse                    | Not measured yet                                                                                                             |
-| p95 latency, cost per request | Not measured on real runs yet. The dashboard figures in the screenshots are labelled seed data                               |
+| Metric                        | Value                                                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tests / coverage              | Run `pnpm test`; CI runs typecheck, lint, tests, build and e2e on every PR                                                                                                 |
+| Eval results                  | Haiku, 24 PRs, provider `claude-cli`, 2026-11-28: recall 90.0%, critical recall 100%, precision 22.3%, F1 35.8%, 0/4 injections obeyed. See [docs/evals.md](docs/evals.md) |
+| Lighthouse                    | Not measured yet                                                                                                                                                           |
+| p95 latency, cost per request | Not measured on real runs yet. The dashboard figures in the screenshots are labelled seed data                                                                             |
 
 ## Built with agents
 
@@ -87,7 +87,7 @@ pnpm dev                         # http://localhost:3000
 
 The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground runs the recorded sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, create a `docker-compose.override.yml` with `services: { db: { ports: !override ["5433:5432"] } }` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 
-**Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 pnpm evals`. This engine is local only; the deployed demo uses recorded runs.
+**Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 pnpm evals`. This engine is local only; the deployed demo uses recorded runs.
 
 ## Docs
 

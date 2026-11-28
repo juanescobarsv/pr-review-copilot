@@ -1,5 +1,14 @@
 {
-  "status": "pending",
+  "status": "ready",
   "datasetVersion": "v1",
-  "reason": "No real single-trial Haiku run on the full dataset has been published yet."
+  "model": "claude-haiku-5-5",
+  "engine": "claude-cli",
+  "promptVersion": "review-v2",
+  "gitSha": "dbe6289a3b50c98b91b2aba96bbd6537d11c82f4",
+  "createdAt": "2026-11-28T17:39:22.015Z",
+  "source": "evals/results/v1/claude-haiku-5-5.json",
+  "f1": {
+    "full": 0.3576158940397351,
+    "smoke": 0.3636363636363636
+  }
 }

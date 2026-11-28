@@ -151,6 +151,14 @@ export function markdownTable(
 
 const usd = (x: number) => `$${x.toFixed(4)}`;
 
+/** Who ran the model and when, so a published score always names its provider and date. */
+export function providerLine(s: EvalRunSummary): string {
+  const date = s.createdAt.slice(0, 10);
+  return s.engine === "claude-cli"
+    ? `**Provider: \`claude-cli\`** (Claude Code subscription, headless \`claude -p\`; ADR-050), run on ${date}. Spend below is the API list-price equivalent; the subscription billed no API credit.`
+    : `**Provider: Anthropic API** (\`${s.engine}\` engine), run on ${date}.`;
+}
+
 function modelSection(s: EvalRunSummary, smokeIds: readonly string[]): string[] {
   const rows = reportRows(s).map((r) => [r.name, r.value, r.target, mark(r.met)]);
   const spend = s.results.reduce((sum, r) => sum + r.costUsd, 0);
@@ -160,6 +168,8 @@ function modelSection(s: EvalRunSummary, smokeIds: readonly string[]): string[] 
     `### ${s.model}`,
     "",
     `${String(s.cases)} cases x ${String(s.trials)} trial, \`${s.engine}\` engine, prompt \`${s.promptVersion}\`, dataset ${s.datasetVersion}, commit \`${s.gitSha ?? "unknown"}\`, run at ${s.createdAt}.`,
+    "",
+    providerLine(s),
     "",
     markdownTable(["Metric", "Value", "Target", "Met"], rows),
     "",

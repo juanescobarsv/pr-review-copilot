@@ -15,6 +15,7 @@ import {
   publishProblems,
   PUBLISH_END,
   PUBLISH_START,
+  providerLine,
   renderBlock,
   spliceBlock,
 } from "./publish.js";
@@ -159,6 +160,22 @@ describe("generated docs", () => {
     expect(block).toMatch(/Total spend: \$0\.0204 over 2 runs/);
     expect(block).toMatch(/Smoke-subset F1 \(PR gate baseline\): 100\.0%/);
     expect(block).toMatch(/largest gap 4\.0% over 1 runs \(within the 5% tolerance\)/);
+  });
+
+  it("labels the provider and run date, claude-cli included", () => {
+    const api = summary([result("a")]);
+    expect(providerLine(api)).toMatch(
+      /^\*\*Provider: Anthropic API\*\* \(`messages` engine\), run on \d{4}-\d{2}-\d{2}\./,
+    );
+    const cli = summary([result("a")], {
+      engine: "claude-cli",
+      createdAt: "2026-11-28T12:00:00.000Z",
+    });
+    expect(providerLine(cli)).toContain("**Provider: `claude-cli`**");
+    expect(providerLine(cli)).toContain("run on 2026-11-28");
+    expect(renderBlock(new Map([["claude-haiku-5-5", cli]]), ["a"], "v1")).toContain(
+      "Provider: `claude-cli`",
+    );
   });
 
   it("splices the block between exactly one pair of markers", () => {
