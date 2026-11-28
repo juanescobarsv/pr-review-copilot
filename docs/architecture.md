@@ -11,7 +11,7 @@ One Next.js 16 app behind Vercel Deployment Protection is the only reachable hos
 - `apps/web` (Next.js 16 App Router, React 19, Tailwind 4): pages `/` (dashboard), `/playground`, `/runs/[id]`, `/evals`; route handlers `POST /api/runs` (SSE) and `POST /api/runs/[id]/post`; server modules for the run pipeline, budget guard, run store, posting, GitHub port factory, samples and telemetry; Drizzle schema and migrations.
 - `packages/shared` (`@prc/shared`): Zod contracts and pure helpers used by every other package: `ReviewResult`, `RunEvent`, API DTOs, `GitHubReadPort` and `GitHubWritePort`, the `ReviewEngine` interface, the diff index, the model price table and the eval contracts.
 - `packages/mcp-server` (`@prc/mcp-server`): the `repo-context` MCP server on `@modelcontextprotocol/sdk` with six read-only tools, one PR per instance. Engines mount it in-process; `stdio.ts` serves the same server over stdio (`--pr <url>`) for Claude Code or MCP Inspector and never opens a network listener. Subpath `./github` holds the Octokit read adapter, the fixture adapter and the cache decorator.
-- `packages/agent` (`@prc/agent`): `createEngine(kind)` and the engines `agent-sdk` (Claude Agent SDK), `messages` (fallback Messages API tool loop) and `replay` (recorded events). Subpath `./core` holds what both live engines share: system prompt, `validateReview`, repair prompt, secret redaction.
+- `packages/agent` (`@prc/agent`): `createEngine(kind)` and the engines `agent-sdk` (Claude Agent SDK), `messages` (fallback Messages API tool loop), `replay` (recorded events) and `claude-cli` (local and eval only: pre-fetches the overview and diff through the same MCP tools, then makes one tool-less `claude -p` call on the Claude Code subscription; ADR-050). Subpath `./core` holds what both live engines share: system prompt, `validateReview`, repair prompt, secret redaction.
 - `packages/evals` (`@prc/evals`): Vitest-based runner, deterministic scoring, dataset validator, regression gate, badge and `docs/evals.md` publisher.
 - `evals/dataset/v1`: `base/` (a small TypeScript order service) plus `cases/<id>/` (head overlay and `case.json` with labels): 24 PRs, 30 labelled findings. `evals/results/` holds committed result JSON, which also seeds `/evals`.
 
@@ -27,14 +27,14 @@ flowchart LR
       posting["Posting module: GitHubWritePort, COMMENT only"]
     end
     subgraph agent["packages/agent"]
-      engine["ReviewEngine: agent-sdk, messages, replay"]
+      engine["ReviewEngine: agent-sdk, messages, replay, claude-cli"]
       core["core: prompt, validateReview, repair, redaction"]
     end
     subgraph mcp["packages/mcp-server"]
       server["repo-context MCP server: 6 read-only tools"]
       port["GitHubReadPort: Octokit, fixture, cache"]
     end
-    cli["claude CLI subprocess (agent-sdk engine)"]
+    cli["claude CLI subprocess (agent-sdk and claude-cli engines)"]
   end
   neon[("Neon Postgres")]
   anthropic["Anthropic API"]
@@ -120,7 +120,7 @@ Posting (`POST /api/runs/[id]/post`) is deterministic app code, never an agent t
 
 ```ts
 export interface ReviewEngine {
-  readonly kind: EngineKind; // "agent-sdk" | "messages" | "replay"
+  readonly kind: EngineKind; // "agent-sdk" | "messages" | "replay" | "claude-cli"
   run(input: ReviewEngineInput, deps: ReviewEngineDeps): AsyncIterable<RunEvent>;
 }
 

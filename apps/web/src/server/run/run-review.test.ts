@@ -366,5 +366,42 @@ describeDb("startRun", () => {
         expect(c.calls()).toBe(0);
       });
     });
+
+    it("runs claude-cli live without a server key and still settles the budget (ADR-050)", async () => {
+      await withTestDb(async (db) => {
+        const c = counting(db);
+        let kind: string | undefined;
+        const engineFor = (k: string) => {
+          kind = k;
+          return {
+            kind: "claude-cli",
+            async *run() {
+              yield { type: "usage", t: 1, turn: 1, request: usage, total: usage, costUsd: 0.01 };
+              yield {
+                type: "run.finished",
+                t: 2,
+                status: "failed",
+                errorCode: "model_error",
+                turns: 1,
+                usage,
+                costUsd: 0.01,
+              };
+            },
+          } as unknown as ReviewEngine;
+        };
+        const { deps: d, work } = deps(db, {
+          env: { ...liveEnv, REVIEW_ENGINE: "claude-cli", ANTHROPIC_API_KEY_DEMO: undefined },
+          budget: c.budget,
+          engineFor: engineFor as never,
+        });
+        const evs = await events(await startRun(live(), Date.now(), d));
+        await Promise.all(work);
+        expect(kind).toBe("claude-cli");
+        expect(evs.at(-1)).toMatchObject({ status: "failed", errorCode: "model_error" });
+        expect(c.calls()).toBe(1);
+        const [row] = await db.select().from(reviewRuns);
+        expect(row?.engine).toBe("claude-cli");
+      });
+    });
   });
 });

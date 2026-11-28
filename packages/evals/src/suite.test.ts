@@ -156,6 +156,23 @@ describe("runSuite", () => {
     );
   });
 
+  it("runs claude-cli without an API key and labels the results with the engine (ADR-050)", async () => {
+    const out = await mkdtemp(join(tmpdir(), "prc-suite-"));
+    const inputs: ReviewEngineInput[] = [];
+    const outcome = await runSuite(
+      { EVAL_ENGINE: "claude-cli", EVAL_OUT_DIR: out, EVAL_SUBSET: "full" },
+      {
+        root: await cleanDataset(1),
+        engineFor: () => fakeLive(0.01, inputs),
+        targetFor: fakeTarget,
+      },
+    );
+    expect(inputs).toHaveLength(1);
+    const raw = await readFile(join(out, "claude-haiku-5-5.json"), "utf8");
+    expect(EvalRunSummary.parse(JSON.parse(raw)).engine).toBe("claude-cli");
+    expect(outcome.stopReason).toBe("complete");
+  });
+
   it("hands a live engine the key as a Secret and keeps it out of every output", async () => {
     const out = await mkdtemp(join(tmpdir(), "prc-suite-"));
     const inputs: ReviewEngineInput[] = [];

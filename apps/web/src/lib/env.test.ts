@@ -40,6 +40,17 @@ describe("serverEnv", () => {
     expect(() => serverEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/ANTHROPIC_API_KEY_DEMO/);
   });
 
+  it("allows claude-cli without a key locally and refuses it on Vercel (ADR-050)", () => {
+    const local = serverEnv({ DATABASE_URL: base.DATABASE_URL, REVIEW_ENGINE: "claude-cli" });
+    expect(local.REVIEW_ENGINE).toBe("claude-cli");
+    expect(local.ANTHROPIC_API_KEY_DEMO).toBeUndefined();
+    for (const VERCEL_ENV of ["production", "preview", "development"]) {
+      expect(() => serverEnv({ ...base, REVIEW_ENGINE: "claude-cli", VERCEL_ENV })).toThrow(
+        /REVIEW_ENGINE/,
+      );
+    }
+  });
+
   it("treats empty values as unset and GITHUB_TOKEN as optional", () => {
     const env = serverEnv({ ...base, GITHUB_TOKEN: "", GITHUB_POST_ALLOWLIST: "" });
     expect(env.GITHUB_TOKEN).toBeUndefined();

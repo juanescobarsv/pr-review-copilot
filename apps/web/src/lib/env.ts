@@ -81,11 +81,20 @@ const ServerEnv = z
         message: "must not exceed DAILY_BUDGET_USD",
       });
     }
-    if (env.REVIEW_ENGINE !== "replay" && !env.ANTHROPIC_API_KEY_DEMO) {
+    // The subscription CLI exists only on a developer machine, never on Vercel (ADR-050).
+    if (env.VERCEL_ENV !== undefined && env.REVIEW_ENGINE === "claude-cli") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["REVIEW_ENGINE"],
+        message: "claude-cli is local only",
+      });
+    }
+    const keyless = env.REVIEW_ENGINE === "replay" || env.REVIEW_ENGINE === "claude-cli";
+    if (!keyless && !env.ANTHROPIC_API_KEY_DEMO) {
       ctx.addIssue({
         code: "custom",
         path: ["ANTHROPIC_API_KEY_DEMO"],
-        message: "required unless REVIEW_ENGINE=replay",
+        message: "required unless REVIEW_ENGINE is replay or claude-cli",
       });
     }
   })

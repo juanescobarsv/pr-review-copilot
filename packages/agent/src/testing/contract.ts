@@ -160,7 +160,7 @@ export function engineContract(
 
     it("emits only schema-valid events and the engine kind is set", async () => {
       const engine = makeEngine();
-      expect(["agent-sdk", "messages", "replay"]).toContain(engine.kind);
+      expect(["agent-sdk", "messages", "replay", "claude-cli"]).toContain(engine.kind);
       for (const e of await collect(engine, contractInput(), deps)) {
         expect(RunEvent.safeParse(e).success).toBe(true);
       }

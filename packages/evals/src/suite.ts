@@ -22,7 +22,10 @@ export const EvalEnv = z.object({
   EVAL_SUBSET: EvalSubset.default("smoke"),
   EVAL_MODEL: ModelId.default("claude-haiku-5-5"),
   EVAL_TRIALS: z.coerce.number().int().min(1).max(5).default(1),
-  /** `replay` costs nothing and needs no key; live engines need `ANTHROPIC_API_KEY_DEMO`. */
+  /**
+   * `replay` costs nothing and needs no key; `claude-cli` runs on the local Claude Code
+   * subscription; the API engines need `ANTHROPIC_API_KEY_DEMO`.
+   */
   EVAL_ENGINE: EngineKind.default("replay"),
   /** Hard spend bound for live engines (see `RunEvalOptions.maxUsd`). */
   EVAL_MAX_USD: z.coerce.number().positive().max(20).default(0.5),
@@ -125,7 +128,9 @@ export async function runSuite(
   const root = resolve(rootOverride ?? REPO_ROOT);
   const live = env.EVAL_ENGINE !== "replay";
   const key = rawEnv.ANTHROPIC_API_KEY_DEMO;
-  if (live && (key === undefined || key === "")) throw new Error(MESSAGES.noKey);
+  // claude-cli uses the local Claude Code subscription, not an API key (ADR-050).
+  const needsKey = live && env.EVAL_ENGINE !== "claude-cli";
+  if (needsKey && (key === undefined || key === "")) throw new Error(MESSAGES.noKey);
 
   const dataset = await loadDataset({ version: env.EVAL_DATASET, subset: env.EVAL_SUBSET, root });
   if (dataset.cases.length === 0) throw new Error(`No ${env.EVAL_SUBSET} cases in the dataset.`);

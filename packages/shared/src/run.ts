@@ -17,7 +17,7 @@ export type KeySource = z.infer<typeof KeySource>;
 export const RunSource = z.enum(["live", "recorded", "seed"]);
 export type RunSource = z.infer<typeof RunSource>;
 
-export const EngineKind = z.enum(["agent-sdk", "messages", "replay"]);
+export const EngineKind = z.enum(["agent-sdk", "messages", "replay", "claude-cli"]);
 export type EngineKind = z.infer<typeof EngineKind>;
 
 export const RunLimits = z.object({

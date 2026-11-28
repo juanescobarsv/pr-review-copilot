@@ -205,7 +205,7 @@ export interface RunEvalOptions {
    * stops the run. Replay costs nothing, so its recorded cost is not metered.
    */
   maxUsd: number;
-  /** Required for live engines; replay gets a placeholder. */
+  /** Required for live API engines; replay and claude-cli get a placeholder. */
   apiKey?: Secret;
   concurrency?: number;
   /** Extra attempts for a run that failed with a `RETRIABLE_ERRORS` code. */
@@ -258,7 +258,8 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
  */
 export async function runEval(options: RunEvalOptions): Promise<RunEvalOutcome> {
   const metered = options.engineKind !== "replay";
-  if (metered && options.apiKey === undefined) {
+  // claude-cli bills the local subscription; its API-equivalent cost is still metered.
+  if (metered && options.apiKey === undefined && options.engineKind !== "claude-cli") {
     throw new Error("A live eval engine needs an API key.");
   }
   if (!(options.maxUsd > 0) || !Number.isFinite(options.maxUsd)) {

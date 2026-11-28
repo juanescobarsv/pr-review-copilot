@@ -251,7 +251,13 @@ export async function startRun(
   const reserves = !recorded && keySource === "server";
 
   // Refuse before any row or reservation exists when the server key is missing (replay needs none).
-  if (!recorded && keySource === "server" && engineKind !== "replay") {
+  // claude-cli runs on the local subscription and needs no key (ADR-050).
+  if (
+    !recorded &&
+    keySource === "server" &&
+    engineKind !== "replay" &&
+    engineKind !== "claude-cli"
+  ) {
     if (!deps.env.ANTHROPIC_API_KEY_DEMO) {
       return fail(503, { code: "internal", message: NOT_CONFIGURED_MESSAGE });
     }
