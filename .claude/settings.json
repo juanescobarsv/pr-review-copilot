@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm *)",
+      "Bash(npx playwright *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(gh pr *)",
+      "Bash(gh run *)",
+      "Bash(docker compose *)",
+      "Bash(./scripts/*)"
+    ],
+    "deny": [
+      "Read(~/.portfolio-factory/**)",
+      "Bash(cat *secrets*)",
+      "Bash(git push --force*)",
+      "Bash(rm -rf /*)",
+      "Bash(gh repo create *--public*)",
+      "Bash(gh repo edit *--visibility public*)",
+      "Bash(gh repo fork *)",
+      "Bash(gh gist *)",
+      "Bash(env)",
+      "Bash(printenv*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/juanescobar/Desktop/personal/portfolio/portfolio-factory/scripts/notify.sh stop"
+          }
+        ]
+      }
+    ]
+  }
+}

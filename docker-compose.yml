@@ -1,0 +1,12 @@
+# Local Postgres with pgvector for development and integration tests.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: prc
+      POSTGRES_PASSWORD: prc
+      POSTGRES_DB: prc
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes:
+  pgdata:
