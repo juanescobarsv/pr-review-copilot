@@ -83,12 +83,35 @@ describe("serverEnv", () => {
     expect(() => serverEnv({ ...base, DATABASE_URL_TEST: "mysql://u@h/db" })).toThrow(
       /DATABASE_URL_TEST/,
     );
-    expect(() => serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: "file:///etc/passwd" })).toThrow(
-      /OTEL/,
-    );
+  });
+
+  it("ignores a malformed OTLP endpoint instead of throwing", () => {
+    for (const bad of [
+      "file:///etc/passwd",
+      "not a url",
+      "http://otel.example.com",
+      "https://user:pw@otel.example.com",
+    ]) {
+      expect(
+        serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: bad }).OTEL_EXPORTER_OTLP_ENDPOINT,
+      ).toBe(undefined);
+    }
     expect(
-      serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel.example.com" }),
-    ).toBeDefined();
+      serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel.example.com" })
+        .OTEL_EXPORTER_OTLP_ENDPOINT,
+    ).toBe("https://otel.example.com");
+    expect(
+      serverEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318" })
+        .OTEL_EXPORTER_OTLP_ENDPOINT,
+    ).toBe("http://localhost:4318");
+  });
+
+  it("accepts DAILY_RUN_LIMIT only as a bounded decimal integer", () => {
+    expect(serverEnv({ ...base, DAILY_RUN_LIMIT: "1" }).DAILY_RUN_LIMIT).toBe(1);
+    expect(serverEnv({ ...base, DAILY_RUN_LIMIT: "1000" }).DAILY_RUN_LIMIT).toBe(1000);
+    for (const bad of ["0", "1001", "-5", "1e2", "0x10", "4.5", " 5", "1_0", "99999", "abc"]) {
+      expect(() => serverEnv({ ...base, DAILY_RUN_LIMIT: bad })).toThrow(/DAILY_RUN_LIMIT/);
+    }
   });
 
   it("rejects dot segments in the allowlist", () => {

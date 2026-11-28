@@ -5,17 +5,65 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["DATABASE_URL", "ANTHROPIC_API_KEY_DEMO"]
+      "env": [
+        "REVIEW_ENGINE",
+        "GITHUB_ADAPTER",
+        "GITHUB_POST_ALLOWLIST",
+        "DAILY_BUDGET_USD",
+        "DAILY_RUN_LIMIT",
+        "PER_RUN_CAP_USD",
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_CONSOLE_EXPORTER",
+        "VERCEL_ENV"
+      ],
+      "passThroughEnv": ["DATABASE_URL", "ANTHROPIC_API_KEY_DEMO", "GITHUB_TOKEN"]
     },
     "typecheck": { "dependsOn": ["^build"] },
     "lint": {},
     "test": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
-      "env": ["DATABASE_URL_TEST"],
-      "passThroughEnv": ["CI"]
+      "env": [
+        "REVIEW_ENGINE",
+        "GITHUB_ADAPTER",
+        "GITHUB_POST_ALLOWLIST",
+        "DAILY_BUDGET_USD",
+        "DAILY_RUN_LIMIT",
+        "PER_RUN_CAP_USD",
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_CONSOLE_EXPORTER",
+        "VERCEL_ENV"
+      ],
+      "passThroughEnv": [
+        "CI",
+        "DATABASE_URL",
+        "DATABASE_URL_TEST",
+        "ANTHROPIC_API_KEY_DEMO",
+        "GITHUB_TOKEN"
+      ]
     },
-    "test:e2e": { "dependsOn": ["build"], "cache": false },
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "env": [
+        "REVIEW_ENGINE",
+        "GITHUB_ADAPTER",
+        "GITHUB_POST_ALLOWLIST",
+        "DAILY_BUDGET_USD",
+        "DAILY_RUN_LIMIT",
+        "PER_RUN_CAP_USD",
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_CONSOLE_EXPORTER",
+        "VERCEL_ENV"
+      ],
+      "passThroughEnv": [
+        "CI",
+        "DATABASE_URL",
+        "DATABASE_URL_TEST",
+        "ANTHROPIC_API_KEY_DEMO",
+        "GITHUB_TOKEN"
+      ]
+    },
     "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true }
   }
 }

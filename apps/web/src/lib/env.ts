@@ -17,6 +17,15 @@ const usdAmount = (def: number) =>
     .pipe(z.number().positive().max(100))
     .default(def);
 
+/** Decimal integer of 1 to 4 digits in 1..1000: no exponent, hex, sign or whitespace (no `z.coerce`). */
+const runLimit = (def: number) =>
+  z
+    .string()
+    .regex(/^\d{1,4}$/, "must be a decimal integer")
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(1000))
+    .default(def);
+
 /** Comma-separated `owner/repo` list; empty by default (posting is disabled until allowlisted). */
 const Allowlist = z
   .string()
@@ -43,19 +52,17 @@ const ServerEnv = z
     DATABASE_URL_TEST: pgUrl.optional(),
     ANTHROPIC_API_KEY_DEMO: secretString.optional(),
     DAILY_BUDGET_USD: usdAmount(3),
-    DAILY_RUN_LIMIT: z.coerce.number().int().positive().default(40),
+    DAILY_RUN_LIMIT: runLimit(40),
     PER_RUN_CAP_USD: usdAmount(0.75),
     /** Unset means `agent-sdk` locally and in CI, `messages` on Vercel production (ADR-015). */
     REVIEW_ENGINE: EngineKind.optional(),
     GITHUB_ADAPTER: z.enum(["octokit", "fixture"]).default("octokit"),
     GITHUB_TOKEN: secretString.optional(),
     GITHUB_POST_ALLOWLIST: Allowlist,
+    /** A malformed endpoint is ignored, not fatal: tracing disables OTLP with a fixed warning. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z
       .string()
-      .superRefine((v, ctx) => {
-        const r = parseOtlpEndpoint(v);
-        if (!r.ok) ctx.addIssue({ code: "custom", message: r.reason });
-      })
+      .transform((v) => (parseOtlpEndpoint(v).ok ? v : undefined))
       .optional(),
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   })

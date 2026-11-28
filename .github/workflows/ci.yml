@@ -3,12 +3,24 @@ on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Nothing here calls the Anthropic or GitHub APIs: e2e uses the replay engine and the fixture
+    # adapter. The model key is a placeholder that only satisfies env validation. No secrets.
     env:
+      DATABASE_URL: postgres://postgres@localhost:5432/postgres
       DATABASE_URL_TEST: postgres://postgres@localhost:5432/postgres
       REVIEW_ENGINE: replay
+      GITHUB_ADAPTER: fixture
+      ANTHROPIC_API_KEY_DEMO: test-placeholder
+      GITHUB_POST_ALLOWLIST: juanescobarsv/prc-sandbox
     services:
       postgres:
         image: postgres:17
@@ -31,5 +43,16 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm format:check
+      # The same commands a developer runs; also proves the seed works on a migrated database.
+      - run: pnpm --filter @prc/web db:migrate
+      - run: pnpm --filter @prc/web db:seed
       - run: pnpm --filter @prc/web exec playwright install --with-deps chromium
+      # globalSetup creates, migrates and seeds its own database on the same server.
       - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
