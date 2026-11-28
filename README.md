@@ -36,13 +36,13 @@ Key decisions (ADR log in [docs/decisions.md](docs/decisions.md)): Messages loop
 
 ## Screenshots
 
-Taken with Playwright against a local `next start` with the seeded database and the replay engine. Seed and recorded data are labelled in the UI; the numbers in them are not measurements of the model.
+Taken with Playwright against a local `next start` with the seeded database and the replay engine. Seed and recorded runs are labelled in the UI and are not measurements of the model; the Evals table shows the real `review-v3` baselines.
 
 | Playground after a recorded run                | Run detail                                     | Evals                                |
 | ---------------------------------------------- | ---------------------------------------------- | ------------------------------------ |
 | ![Playground](docs/screenshots/playground.png) | ![Run detail](docs/screenshots/run-detail.png) | ![Evals](docs/screenshots/evals.png) |
 
-A GIF recording is planned; the storyboard is in [docs/demo-script.md](docs/demo-script.md).
+**Demo (screenshot sequence).** No GIF encoder is installed (no ffmpeg), so the demo is six frames instead of a GIF: [dashboard](docs/screenshots/demo/01-dashboard.png), [playground](docs/screenshots/demo/02-playground.png), [tool trace](docs/screenshots/demo/03-tool-trace.png), [findings](docs/screenshots/demo/04-findings.png), [run detail](docs/screenshots/demo/05-run-detail.png), [evals](docs/screenshots/demo/06-evals.png). Storyboard: [docs/demo-script.md](docs/demo-script.md).
 
 ## Tech stack
 
