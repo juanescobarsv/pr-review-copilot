@@ -103,3 +103,13 @@ Matching is one-to-one and greedy by line distance; `info` comments are ignored 
 ## ADR-026 Parallel work rules and task count (2026-11-27)
 
 Foundation owns every shared file: DB schema and migrations, env schema, all `package.json` files and the lockfile, `packages/shared`, layout and nav, `ci.yml`, `turbo.json`, test and lint configs. Wave tasks edit only the files listed for them, add no dependencies or migrations, and hand their build-log line and any ADR text to the orchestrator, who alone appends to `docs/build-log.md` and `docs/decisions.md`. E2e port and database names derive from the worktree path. The plan has 28 tasks (27 if T20 is skipped) instead of the requested 12-18 because the PRD's Must scope is about 9,500 lines of code and tests and the 400-line cap was treated as binding; `docs/plan.md` lists the pairs to merge if fewer, larger PRs are preferred.
+
+## ADR-027 Agent runtime decision: Messages loop in production, Agent SDK for evals and local (2026-11-27)
+
+T01 deployed the Agent SDK 0.3.332 in a protected Vercel preview: it deploys and spawns inside a function (first SDK message 1,067 ms cold, 361 MB cgroup peak, writes only under `/tmp`), but only with `serverExternalPackages`, `outputFileTracingIncludes` for the 384 MB linux-x64 binary and an explicit `pathToClaudeCodeExecutable`. No live turn completed because the demo key has no API credit, so outcome A is unproven and production uses `REVIEW_ENGINE=messages` (ADR-015). T20 is required. A funded key and about $0.10 of re-runs can switch production to `agent-sdk` without interface changes. Model ID strings stay unconfirmed until then. Spend $0.00; previews verified private and deleted.
+
+## ADR-028 Amendments from Foundation reviews (2026-11-28)
+
+- ADR-023: the Haiku long-prompt tier prices cache reads at 0.1x and cache writes at 1.25x of the $0.50 long-tier input ($0.05 and $0.625 per MTok). T27's 5% check against SDK-reported cost validates it.
+- ADR-024: a global `AsyncLocalStorageContextManager` is registered so spans nest. Both exporters are wrapped so only the app scope `prc.review` and the span names `review.run`, `review.turn` and `review.tool_call` are exported, attributes pass an allowlist with bounded values, status keeps only its code, and events and links are dropped. Console export is on by default (`OTEL_CONSOLE_EXPORTER=0` turns it off). An invalid OTLP endpoint disables OTLP with one fixed warning.
+- ADR-026: Foundation PRs absorbed pulled-forward items (CI Postgres service in T04, the `withTestDb` flake fix in T07) and contract hardening found in review: bounded and validated untrusted fields, `Secret`-wrapped keys, strict `GitSha`/`RepoPath`, and prototype-safe `Map` lookups.
