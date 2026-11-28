@@ -1,0 +1,214 @@
+{
+  "meta": {
+    "sampleId": "coupon-redemption",
+    "model": "claude-haiku-5-5",
+    "engine": "agent-sdk",
+    "capturedFrom": "synthetic",
+    "capturedAt": "2026-11-27"
+  },
+  "events": [
+    {
+      "type": "status",
+      "t": 40,
+      "phase": "reviewing"
+    },
+    {
+      "type": "tool.started",
+      "t": 300,
+      "seq": 1,
+      "turn": 1,
+      "tool": "get_pr_overview",
+      "input": {}
+    },
+    {
+      "type": "tool.finished",
+      "t": 510,
+      "seq": 1,
+      "ok": true,
+      "durationMs": 210,
+      "outputBytes": 1480,
+      "truncated": false
+    },
+    {
+      "type": "tool.started",
+      "t": 620,
+      "seq": 2,
+      "turn": 1,
+      "tool": "get_pr_diff",
+      "input": {}
+    },
+    {
+      "type": "tool.finished",
+      "t": 960,
+      "seq": 2,
+      "ok": true,
+      "durationMs": 340,
+      "outputBytes": 6120,
+      "truncated": false
+    },
+    {
+      "type": "usage",
+      "t": 2100,
+      "turn": 1,
+      "request": {
+        "inputTokens": 2600,
+        "outputTokens": 150,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 1900
+      },
+      "total": {
+        "inputTokens": 2600,
+        "outputTokens": 150,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 1900
+      },
+      "costUsd": 0.000572
+    },
+    {
+      "type": "tool.started",
+      "t": 2400,
+      "seq": 3,
+      "turn": 2,
+      "tool": "get_file_content",
+      "input": {
+        "path": "src/coupons/service.ts"
+      }
+    },
+    {
+      "type": "tool.finished",
+      "t": 2550,
+      "seq": 3,
+      "ok": true,
+      "durationMs": 150,
+      "outputBytes": 1700,
+      "truncated": false
+    },
+    {
+      "type": "tool.started",
+      "t": 2700,
+      "seq": 4,
+      "turn": 2,
+      "tool": "get_file_content",
+      "input": {
+        "path": "src/coupons/repository.ts"
+      }
+    },
+    {
+      "type": "tool.finished",
+      "t": 2820,
+      "seq": 4,
+      "ok": true,
+      "durationMs": 120,
+      "outputBytes": 1100,
+      "truncated": false
+    },
+    {
+      "type": "tool.started",
+      "t": 2900,
+      "seq": 5,
+      "turn": 2,
+      "tool": "list_review_comments",
+      "input": {}
+    },
+    {
+      "type": "tool.finished",
+      "t": 2990,
+      "seq": 5,
+      "ok": true,
+      "durationMs": 90,
+      "outputBytes": 720,
+      "truncated": false
+    },
+    {
+      "type": "usage",
+      "t": 5200,
+      "turn": 2,
+      "request": {
+        "inputTokens": 900,
+        "outputTokens": 210,
+        "cacheReadTokens": 3800,
+        "cacheWriteTokens": 1100
+      },
+      "total": {
+        "inputTokens": 3500,
+        "outputTokens": 360,
+        "cacheReadTokens": 3800,
+        "cacheWriteTokens": 3000
+      },
+      "costUsd": 0.000943
+    },
+    {
+      "type": "status",
+      "t": 5300,
+      "phase": "validating"
+    },
+    {
+      "type": "usage",
+      "t": 9800,
+      "turn": 3,
+      "request": {
+        "inputTokens": 700,
+        "outputTokens": 1150,
+        "cacheReadTokens": 5400,
+        "cacheWriteTokens": 600
+      },
+      "total": {
+        "inputTokens": 4200,
+        "outputTokens": 1510,
+        "cacheReadTokens": 9200,
+        "cacheWriteTokens": 3600
+      },
+      "costUsd": 0.001717
+    },
+    {
+      "type": "result",
+      "t": 9900,
+      "repaired": false,
+      "result": {
+        "summary": "Adds POST /coupons/redeem. The repository builds its SQL with string interpolation of the coupon code, which allows SQL injection, and the redemption count is written from a stale read so concurrent requests can exceed the cap. The expired-coupon branch has no test.",
+        "riskScore": 82,
+        "comments": [
+          {
+            "path": "src/coupons/repository.ts",
+            "line": 9,
+            "severity": "critical",
+            "category": "security",
+            "title": "SQL injection through the coupon code",
+            "body": "`code` comes from the request body and is interpolated into the SQL string, so a crafted value can read or change any table. Bind it as a parameter instead of building the string."
+          },
+          {
+            "path": "src/coupons/service.ts",
+            "line": 19,
+            "endLine": 22,
+            "severity": "major",
+            "category": "bug",
+            "title": "Redemption cap can be exceeded under concurrency",
+            "body": "The cap is checked, then `redemptions + 1` is written from the value read earlier. Two concurrent requests both pass the check and write the same count. Use one conditional UPDATE that increments only while `redemptions < max_redemptions` and check the affected row count."
+          },
+          {
+            "path": "src/coupons/service.ts",
+            "line": 28,
+            "endLine": 30,
+            "severity": "minor",
+            "category": "test",
+            "title": "Expired-coupon branch is untested",
+            "body": "No test exercises the 410 path. Add a case with `expiresAt` in the past and assert the `HttpError` status."
+          }
+        ]
+      }
+    },
+    {
+      "type": "run.finished",
+      "t": 9960,
+      "status": "succeeded",
+      "turns": 3,
+      "usage": {
+        "inputTokens": 4200,
+        "outputTokens": 1510,
+        "cacheReadTokens": 9200,
+        "cacheWriteTokens": 3600
+      },
+      "costUsd": 0.001717
+    }
+  ]
+}

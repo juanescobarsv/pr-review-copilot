@@ -28,8 +28,39 @@ export const describeDb: typeof describe = ((name: string, fn: () => void) => {
   return describe.skip(name, fn);
 }) as typeof describe;
 
-/** Creates a uniquely named database, migrates it, runs `fn` and drops the database. */
-export async function withTestDb<T>(fn: (db: TestDb, url: string) => Promise<T>): Promise<T> {
+/**
+ * A pool whose errors never go unhandled: Postgres may terminate backends (57P01) while a pool is
+ * winding down, and an `error` event with no listener would crash the test process.
+ */
+export function quietPool(connectionString: string, max: number): Pool {
+  const pool = new Pool({ connectionString, max });
+  pool.on("error", () => {});
+  pool.on("connect", (client) => client.on("error", () => {}));
+  return pool;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Waits (bounded) until no session other than ours is connected to `name`. */
+async function waitForNoSessions(admin: Pool, name: string): Promise<void> {
+  for (let i = 0; i < 50; i++) {
+    const { rows } = await admin.query<{ n: string }>(
+      "select count(*)::text as n from pg_stat_activity where datname = $1 and pid <> pg_backend_pid()",
+      [name],
+    );
+    if (rows[0]?.n === "0") return;
+    await sleep(20);
+  }
+}
+
+/**
+ * Creates a uniquely named database, migrates it, runs `fn` and drops the database. Every pool
+ * opened here is ended and drained before the drop, so teardown never terminates a live client.
+ * Pass any extra pool you create from `url` to `track` so it is ended first too.
+ */
+export async function withTestDb<T>(
+  fn: (db: TestDb, url: string, track: (pool: Pool) => Pool) => Promise<T>,
+): Promise<T> {
   const base = testUrl();
   if (!base) throw new Error("DATABASE_URL_TEST is not set");
   let url: URL;
@@ -39,17 +70,25 @@ export async function withTestDb<T>(fn: (db: TestDb, url: string) => Promise<T>)
     throw new Error("DATABASE_URL_TEST is not a valid URL");
   }
   const name = `prc_test_${randomBytes(6).toString("hex")}`;
-  const admin = new Pool({ connectionString: base, max: 1 });
+  const admin = quietPool(base, 1);
+  const pools: Pool[] = [];
+  const track = (p: Pool): Pool => {
+    p.on("error", () => {});
+    pools.push(p);
+    return p;
+  };
   try {
     await admin.query(`CREATE DATABASE ${name}`);
     url.pathname = `/${name}`;
-    const pool = new Pool({ connectionString: url.toString(), max: 4 });
+    const pool = track(quietPool(url.toString(), 4));
+    const db = drizzle(pool, { schema });
     try {
-      const db = drizzle(pool, { schema });
       await migrate(db, { migrationsFolder: MIGRATIONS });
-      return await fn(db, url.toString());
+      return await fn(db, url.toString(), track);
     } finally {
-      await pool.end();
+      await Promise.allSettled(pools.map((p) => (p.ended ? undefined : p.end())));
+      await waitForNoSessions(admin, name);
+      // FORCE stays as a last resort for sessions that outlive the bounded wait.
       await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     }
   } finally {

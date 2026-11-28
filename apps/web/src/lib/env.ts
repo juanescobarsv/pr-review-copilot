@@ -1,8 +1,8 @@
 import { EngineKind, Secret } from "@prc/shared";
 import { z } from "zod";
+import { parseOtlpEndpoint } from "./otlp";
 
 const pgUrl = z.url({ protocol: /^postgres(ql)?$/ });
-const httpUrl = z.url({ protocol: /^https?$/ });
 /** Credentials are printable ASCII only: no whitespace or control characters can reach a header. */
 const secretString = z
   .string()
@@ -50,7 +50,13 @@ const ServerEnv = z
     GITHUB_ADAPTER: z.enum(["octokit", "fixture"]).default("octokit"),
     GITHUB_TOKEN: secretString.optional(),
     GITHUB_POST_ALLOWLIST: Allowlist,
-    OTEL_EXPORTER_OTLP_ENDPOINT: httpUrl.optional(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z
+      .string()
+      .superRefine((v, ctx) => {
+        const r = parseOtlpEndpoint(v);
+        if (!r.ok) ctx.addIssue({ code: "custom", message: r.reason });
+      })
+      .optional(),
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   })
   .superRefine((env, ctx) => {
