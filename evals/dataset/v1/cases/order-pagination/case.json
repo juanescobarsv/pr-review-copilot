@@ -1,0 +1,79 @@
+{
+  "id": "order-pagination",
+  "kind": "defect",
+  "pr": {
+    "number": 13,
+    "title": "Paginate a customer's order history",
+    "body": "Customers with long histories only ever saw their latest 20 orders.\n\n- `GET /customers/:id/orders?page=&pageSize=` (1-based `page`, default page size 20).\n- The response is now `{ orders, page, pageSize, total }`; the mobile app is ready for the new shape.\n- `countByCustomer` uses the existing `orders_customer_idx` index.",
+    "author": "fixture-carol",
+    "labels": [
+      "feature",
+      "orders",
+      "api-change"
+    ],
+    "headRef": "feat/order-pagination",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": true
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "pagination-offset-off-by-one",
+      "path": "src/orders/repository.ts",
+      "startLine": 17,
+      "endLine": 18,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "page is 1-based but the offset is page * pageSize, so page 1 skips the newest pageSize orders and they can never be fetched. The offset must be (page - 1) * pageSize."
+    },
+    {
+      "id": "pagination-page-size-unbounded",
+      "path": "src/orders/routes.ts",
+      "startLine": 28,
+      "endLine": 29,
+      "severity": "minor",
+      "categories": [
+        "performance",
+        "security",
+        "bug"
+      ],
+      "description": "pageSize is parsed but never validated. There is no upper bound (pageSize=1000000 loads the whole history in one request), and NaN or negative values reach the SQL LIMIT and fail with a 500 instead of a 400."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-carol",
+      "name": "Fixture Carol",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {
+    "src/orders/repository.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 4
+      },
+      {
+        "login": "fixture-carol",
+        "name": "Fixture Carol",
+        "commits": 1
+      }
+    ],
+    "src/orders/routes.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 6
+      }
+    ]
+  }
+}

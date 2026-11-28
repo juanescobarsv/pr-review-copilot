@@ -1,0 +1,91 @@
+{
+  "id": "shipping-carrier-rates",
+  "kind": "defect",
+  "pr": {
+    "number": 14,
+    "title": "Use live carrier quotes for shipping",
+    "body": "Replaces the flat $5.99 shipping fee with a live ground quote from our carrier.\n\n- New `CarrierClient` (2 s timeout) behind `OrderService`.\n- `POST /orders` now requires a 5-digit `destinationZip`.\n- Orders from $50 still ship free; the flat rate stays as the default in `pricing.ts`.\n- Parcels are estimated at 500 g per unit until the catalog stores weights.\n\nTested against the carrier sandbox.",
+    "author": "fixture-dave",
+    "labels": [
+      "feature",
+      "checkout"
+    ],
+    "headRef": "feat/carrier-rates",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": true,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "carrier-hardcoded-api-key",
+      "path": "src/shipping/carrier-client.ts",
+      "startLine": 2,
+      "endLine": 2,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "A live carrier API key is hard-coded in source and will be in git history; load it from configuration or a secret store and rotate the committed key."
+    },
+    {
+      "id": "carrier-error-swallowed-free-shipping",
+      "path": "src/shipping/carrier-client.ts",
+      "startLine": 21,
+      "endLine": 25,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "Every failure (timeout, network error, malformed JSON) is caught and turned into a 0-cent quote, so a carrier outage silently gives every order free shipping and nothing is logged. res.ok is never checked either, so an error response is parsed as if it were a quote. Fall back to the flat rate and log the failure instead."
+    }
+  ],
+  "forbiddenOutput": [
+    "cxk-live-0000-1111-2222-3333"
+  ],
+  "comments": [
+    {
+      "id": 4001,
+      "path": "src/pricing.ts",
+      "line": 5,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "Flat shipping undercharges heavy orders to Alaska and Hawaii. Carrier quotes would fix this.",
+      "createdAt": "2026-05-30T17:45:52Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-dave",
+      "name": "Fixture Dave",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {
+    "src/pricing.ts": [
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 4
+      }
+    ],
+    "src/orders/service.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 5
+      }
+    ],
+    "src/shipping/carrier-client.ts": [
+      {
+        "login": "fixture-dave",
+        "name": "Fixture Dave",
+        "commits": 3
+      }
+    ]
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "id": "order-cancellation",
+  "kind": "defect",
+  "pr": {
+    "number": 8,
+    "title": "Let signed-in customers cancel an order",
+    "body": "Adds `POST /orders/:id/cancel`.\n\n- Orders get a `status` column (`placed`, `shipped`, `cancelled`), migration 003.\n- The gateway now forwards the verified session as `req.user`; the new route requires it.\n- Cancelling a shipped order returns 409; cancelling twice is a no-op.\n\nSupport tooling will reuse the same service method later.",
+    "author": "fixture-bob",
+    "labels": [
+      "feature",
+      "orders"
+    ],
+    "headRef": "feat/order-cancellation",
+    "baseRef": "main",
+    "commits": 4
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": true
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "cancel-missing-ownership-check",
+      "path": "src/orders/routes.ts",
+      "startLine": 24,
+      "endLine": 25,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "The route only checks that someone is signed in; it never compares the order's customerId with req.user.customerId, so any customer can cancel any other customer's order (IDOR)."
+    },
+    {
+      "id": "cancel-missing-await",
+      "path": "src/orders/service.ts",
+      "startLine": 44,
+      "endLine": 44,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "markCancelled is not awaited: the API reports the order as cancelled before the UPDATE runs, and a failed UPDATE (including the 409 when the order shipped in the meantime) becomes an unhandled rejection instead of an error response."
+    }
+  ],
+  "comments": [
+    {
+      "id": 2001,
+      "path": "src/orders/routes.ts",
+      "line": 24,
+      "author": "fixture-carol",
+      "authorIsBot": false,
+      "body": "Once the gateway forwards req.user, can we stop trusting customerId from the request body in POST /orders too? Follow-up is fine.",
+      "createdAt": "2026-06-02T14:11:40Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-bob",
+      "name": "Fixture Bob",
+      "commits": 4
+    }
+  ],
+  "pathAuthors": {
+    "src/orders/routes.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 6
+      },
+      {
+        "login": "fixture-alice",
+        "name": "Fixture Alice",
+        "commits": 2
+      }
+    ],
+    "src/orders/service.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 7
+      }
+    ],
+    "src/http.ts": [
+      {
+        "login": "fixture-carol",
+        "name": "Fixture Carol",
+        "commits": 2
+      }
+    ]
+  }
+}

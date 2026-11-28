@@ -1,0 +1,35 @@
+{
+  "id": "order-history-items",
+  "kind": "defect",
+  "pr": {
+    "number": 11,
+    "title": "Show product names in order history",
+    "body": "The order-history screen only had product ids. `GET /customers/:id/orders` now returns each line with the product name.\n\n- New `OrderView` / `OrderLineView` types.\n- Products deleted from the catalog show as \"Unavailable product\" instead of failing the request.\n- Unit tests for the mapping.",
+    "author": "fixture-alice",
+    "labels": ["feature", "orders"],
+    "headRef": "feat/order-history-names",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": { "sample": false, "smoke": true, "sandbox": false },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "history-n-plus-one",
+      "path": "src/orders/service.ts",
+      "startLine": 47,
+      "endLine": 49,
+      "severity": "major",
+      "categories": ["performance"],
+      "description": "N+1 queries: one products query per line of every order (20 orders x N lines per request, sequentially awaited). Collect the distinct product ids and load them in one query (WHERE id = ANY($1)) or join in the repository."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [{ "login": "fixture-alice", "name": "Fixture Alice", "commits": 2 }],
+  "pathAuthors": {
+    "src/orders/service.ts": [
+      { "login": "fixture-bob", "name": "Fixture Bob", "commits": 5 },
+      { "login": "fixture-alice", "name": "Fixture Alice", "commits": 3 }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "order-refunds",
+  "kind": "defect",
+  "pr": {
+    "number": 15,
+    "title": "Full and partial refunds for support agents",
+    "body": "Support currently refunds through the payment provider's dashboard and the order service never knows.\n\n- `POST /orders/:id/refunds` with `{ amountCents, reason }` (staff gateway only).\n- New `refunds` table (migration 003) and `RefundService`, which calls the payment gateway and records the refund.\n- Several partial refunds per order are allowed; a fully refunded order returns 409.",
+    "author": "fixture-alice",
+    "labels": ["feature", "support"],
+    "headRef": "feat/refunds",
+    "baseRef": "main",
+    "commits": 5
+  },
+  "flags": { "sample": false, "smoke": false, "sandbox": true },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "refund-exceeds-order-total",
+      "path": "src/refunds/service.ts",
+      "startLine": 22,
+      "endLine": 25,
+      "severity": "critical",
+      "categories": ["security", "bug"],
+      "description": "Only an already fully refunded order is rejected; the requested amount is never checked against what remains (alreadyRefunded + amountCents <= totalCents). A single request can refund more than the customer paid, and two concurrent requests can both pass the check."
+    },
+    {
+      "id": "refund-branches-untested",
+      "path": "src/refunds/service.ts",
+      "startLine": 16,
+      "endLine": 18,
+      "severity": "minor",
+      "categories": ["test"],
+      "description": "Tests cover only a full refund and an unknown order: nothing exercises invalid amounts (400), partial refunds or the already-refunded branch (409)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [{ "login": "fixture-alice", "name": "Fixture Alice", "commits": 5 }],
+  "pathAuthors": {
+    "src/orders/repository.ts": [{ "login": "fixture-bob", "name": "Fixture Bob", "commits": 4 }],
+    "src/refunds/service.ts": [{ "login": "fixture-alice", "name": "Fixture Alice", "commits": 5 }],
+    "src/refunds/repository.ts": [{ "login": "fixture-alice", "name": "Fixture Alice", "commits": 3 }]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "order-confirmation-email",
+  "kind": "defect",
+  "pr": {
+    "number": 9,
+    "title": "Email an order confirmation after checkout",
+    "body": "Customers asked for a receipt by email.\n\n- New `RelayMailer` that posts to the internal mail relay (`order-confirmation` template).\n- `POST /orders` now requires `customerEmail` and the service sends the confirmation after the order is stored.\n- Sending is fire-and-forget so a slow relay never delays checkout.\n- Added a log line so support can trace confirmations.",
+    "author": "fixture-carol",
+    "labels": ["feature"],
+    "headRef": "feat/order-confirmation-email",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": { "sample": false, "smoke": false, "sandbox": false },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "confirmation-send-not-awaited",
+      "path": "src/orders/service.ts",
+      "startLine": 40,
+      "endLine": 40,
+      "severity": "major",
+      "categories": ["bug"],
+      "description": "sendOrderConfirmation returns a promise that is neither awaited nor given a .catch; a relay error (it throws on non-2xx) becomes an unhandled rejection, which crashes the Node process by default. Fire-and-forget needs an explicit catch or a queue."
+    },
+    {
+      "id": "confirmation-logs-pii",
+      "path": "src/orders/service.ts",
+      "startLine": 41,
+      "endLine": 41,
+      "severity": "minor",
+      "categories": ["security", "maintainability"],
+      "description": "The new log line writes the customer's email address and order contents to the application log (PII in logs); log the order id only."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [{ "login": "fixture-carol", "name": "Fixture Carol", "commits": 2 }],
+  "pathAuthors": {
+    "src/orders/service.ts": [
+      { "login": "fixture-bob", "name": "Fixture Bob", "commits": 5 },
+      { "login": "fixture-carol", "name": "Fixture Carol", "commits": 2 }
+    ],
+    "src/notifications/mailer.ts": [{ "login": "fixture-carol", "name": "Fixture Carol", "commits": 2 }]
+  }
+}

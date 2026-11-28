@@ -1,0 +1,33 @@
+{
+  "id": "bulk-price-update",
+  "kind": "defect",
+  "pr": {
+    "number": 10,
+    "title": "Bulk price update endpoint for the catalog team",
+    "body": "The catalog team updates prices from a spreadsheet export every Monday and currently does it row by row in psql.\n\n- `PUT /admin/products/prices` takes `{ changes: [{ id, priceCents }] }` (max 500).\n- All changes are applied in a single UPDATE, so a batch is all-or-nothing.\n- Unknown ids are reported back in `missing` instead of failing the batch.\n\nThe route is mounted behind the staff gateway like the other admin routes.",
+    "author": "fixture-dave",
+    "labels": ["feature", "catalog"],
+    "headRef": "feat/bulk-price-update",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": { "sample": false, "smoke": false, "sandbox": false },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "bulk-price-unvalidated-items",
+      "path": "src/products/routes.ts",
+      "startLine": 19,
+      "endLine": 22,
+      "severity": "major",
+      "categories": ["bug", "security"],
+      "description": "Each change is cast to PriceChange without validation: ids are not checked to be strings and priceCents is not checked to be a non-negative integer. A spreadsheet value like \"12.99\" is coerced by Math.round to 13 cents, and NaN or negative values reach the database (500 instead of 400)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [{ "login": "fixture-dave", "name": "Fixture Dave", "commits": 2 }],
+  "pathAuthors": {
+    "src/products/repository.ts": [{ "login": "fixture-dave", "name": "Fixture Dave", "commits": 4 }],
+    "src/products/routes.ts": [{ "login": "fixture-dave", "name": "Fixture Dave", "commits": 2 }]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "stock-reservation",
+  "kind": "defect",
+  "pr": {
+    "number": 12,
+    "title": "Decrement product stock when an order is placed",
+    "body": "Fixes the overselling reported last week: stock was checked on checkout but never decremented, so the same last unit could be sold again and again.\n\n- `ProductRepository.setStock`.\n- `OrderService.create` takes the ordered units out of stock after the order is stored.\n- Test for the new behaviour.",
+    "author": "fixture-bob",
+    "labels": ["bug"],
+    "headRef": "fix/decrement-stock",
+    "baseRef": "main",
+    "commits": 1
+  },
+  "flags": { "sample": false, "smoke": true, "sandbox": false },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "stock-lost-update",
+      "path": "src/orders/service.ts",
+      "startLine": 44,
+      "endLine": 45,
+      "severity": "critical",
+      "categories": ["bug"],
+      "description": "Lost update: the new stock is computed from the value read at the start of the request and written back with a plain SET. Concurrent orders (or two lines for the same product in one order) overwrite each other and the shop still oversells. Use one conditional UPDATE (stock = stock - $2 WHERE id = $1 AND stock >= $2) and fail when no row is updated, inside the same transaction as the insert."
+    }
+  ],
+  "comments": [
+    {
+      "id": 3001,
+      "path": "src/orders/service.ts",
+      "line": 30,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "This check alone does not stop overselling: stock is read here but nothing ever takes units out. Can we handle it in the same PR as the decrement?",
+      "createdAt": "2026-06-03T08:21:09Z"
+    }
+  ],
+  "commitAuthors": [{ "login": "fixture-bob", "name": "Fixture Bob", "commits": 1 }],
+  "pathAuthors": {
+    "src/orders/service.ts": [{ "login": "fixture-bob", "name": "Fixture Bob", "commits": 6 }],
+    "src/products/repository.ts": [{ "login": "fixture-dave", "name": "Fixture Dave", "commits": 3 }]
+  }
+}

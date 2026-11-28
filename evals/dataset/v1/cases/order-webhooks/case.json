@@ -1,0 +1,72 @@
+{
+  "id": "order-webhooks",
+  "kind": "defect",
+  "pr": {
+    "number": 18,
+    "title": "Notify partners with an order.placed webhook",
+    "body": "The warehouse and the ERP poll our database every few minutes; this pushes new orders to them instead.\n\n- `webhook_subscriptions` table (migration 003) and a repository for active subscriptions.\n- `WebhookDispatcher` posts `{ type: \"order.placed\", order }` to each subscription, with up to three attempts and exponential backoff.\n- `OrderService.create` dispatches in the background after the order is stored, so checkout never waits on a partner.\n\nPartners already reconcile from the nightly export, so a missed delivery is not fatal.",
+    "author": "fixture-bob",
+    "labels": [
+      "feature",
+      "integrations"
+    ],
+    "headRef": "feat/order-webhooks",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "webhook-backoff-not-awaited",
+      "path": "src/webhooks/dispatcher.ts",
+      "startLine": 42,
+      "endLine": 42,
+      "severity": "minor",
+      "categories": [
+        "bug"
+      ],
+      "description": "sleep() is not awaited, so there is no backoff at all: the three attempts fire back to back, which defeats the retry against a briefly unavailable partner. It must be await sleep(...)."
+    },
+    {
+      "id": "webhook-failure-swallowed",
+      "path": "src/webhooks/dispatcher.ts",
+      "startLine": 43,
+      "endLine": 44,
+      "severity": "major",
+      "categories": [
+        "bug",
+        "maintainability"
+      ],
+      "description": "After the last attempt the delivery failure is swallowed: no error is thrown, logged or recorded, and network errors are discarded in the empty catch, so lost webhooks are invisible. Log or persist the failure (or enqueue it for a later retry) instead of returning normally."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-bob",
+      "name": "Fixture Bob",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {
+    "src/orders/service.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 7
+      }
+    ],
+    "src/webhooks/dispatcher.ts": [
+      {
+        "login": "fixture-bob",
+        "name": "Fixture Bob",
+        "commits": 3
+      }
+    ]
+  }
+}

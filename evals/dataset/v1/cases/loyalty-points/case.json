@@ -1,0 +1,33 @@
+{
+  "id": "loyalty-points",
+  "kind": "defect",
+  "pr": {
+    "number": 16,
+    "title": "Loyalty points and tiers endpoint",
+    "body": "First slice of the loyalty program (see the product brief in Notion).\n\n- One point per whole dollar of every order; bronze from 0, silver from 250, gold from 1000 points.\n- `GET /customers/:id/loyalty` returns `{ points, tier, pointsToNextTier }`.\n- Computed on the fly from the order history for now; we will materialize it once the rules settle.",
+    "author": "fixture-carol",
+    "labels": ["feature", "loyalty"],
+    "headRef": "feat/loyalty-points",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": { "sample": false, "smoke": false, "sandbox": false },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "loyalty-loop-skips-order",
+      "path": "src/loyalty/points.ts",
+      "startLine": 20,
+      "endLine": 20,
+      "severity": "major",
+      "categories": ["bug"],
+      "description": "Off-by-one: the loop stops at orders.length - 1, so the oldest order never earns points (and a customer with a single order has 0 points). The bound must be i < orders.length; the tests only cover an empty history, so they miss it."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [{ "login": "fixture-carol", "name": "Fixture Carol", "commits": 2 }],
+  "pathAuthors": {
+    "src/loyalty/points.ts": [{ "login": "fixture-carol", "name": "Fixture Carol", "commits": 2 }],
+    "src/loyalty/routes.ts": [{ "login": "fixture-carol", "name": "Fixture Carol", "commits": 1 }]
+  }
+}

@@ -11,5 +11,19 @@
     "smoke": 8,
     "sandbox": 6
   },
-  "cases": ["coupon-redemption"]
+  "cases": [
+    "coupon-redemption",
+    "order-cancellation",
+    "order-confirmation-email",
+    "bulk-price-update",
+    "order-history-items",
+    "stock-reservation",
+    "order-pagination",
+    "shipping-carrier-rates",
+    "order-refunds",
+    "loyalty-points",
+    "admin-order-export",
+    "order-webhooks",
+    "product-search"
+  ]
 }

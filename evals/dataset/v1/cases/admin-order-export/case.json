@@ -1,0 +1,33 @@
+{
+  "id": "admin-order-export",
+  "kind": "defect",
+  "pr": {
+    "number": 17,
+    "title": "Daily order CSV export for finance",
+    "body": "Finance reconciles card settlements against our orders every morning and has been asking engineering for a query each time.\n\n- `GET /admin/orders/export?day=YYYY-MM-DD&token=...` returns the day's orders as CSV.\n- Access uses the shared token from `ADMIN_EXPORT_TOKEN`, so finance can bookmark the link from the wiki.\n- New `OrderRepository.listForDay` (UTC days).\n\nOps will add `ADMIN_EXPORT_TOKEN` to the production secrets before this is deployed.",
+    "author": "fixture-dave",
+    "labels": ["feature", "finance"],
+    "headRef": "feat/finance-export",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": { "sample": false, "smoke": false, "sandbox": false },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "export-token-undefined-bypass",
+      "path": "src/admin/export-routes.ts",
+      "startLine": 17,
+      "endLine": 21,
+      "severity": "critical",
+      "categories": ["security"],
+      "description": "Broken access control: when ADMIN_EXPORT_TOKEN is unset, exportToken is undefined and a request without a token also has req.query.token === undefined, so the check passes and anyone can download every customer's orders. Fail closed when the token is not configured; also avoid secrets in query strings (access logs) and compare with a constant-time function."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [{ "login": "fixture-dave", "name": "Fixture Dave", "commits": 2 }],
+  "pathAuthors": {
+    "src/orders/repository.ts": [{ "login": "fixture-bob", "name": "Fixture Bob", "commits": 4 }],
+    "src/admin/export-routes.ts": [{ "login": "fixture-dave", "name": "Fixture Dave", "commits": 2 }]
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "id": "product-search",
+  "kind": "defect",
+  "pr": {
+    "number": 19,
+    "title": "Product search with sorting",
+    "body": "Adds a public `GET /products` endpoint for the storefront search box.\n\n- Optional `q` name filter (ILIKE), `sort` by name, price or stock, `dir`, and `limit` capped at 100.\n- Sort keys map to columns; unknown keys fall through as column names so new columns can be sorted on without a code change.\n- README documents the parameters.\n\nThe storefront team is waiting on this for Friday's release.",
+    "author": "fixture-erin",
+    "labels": [
+      "feature",
+      "catalog"
+    ],
+    "headRef": "feat/product-search",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "search-order-by-injection",
+      "path": "src/products/repository.ts",
+      "startLine": 39,
+      "endLine": 41,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "SQL injection: SORT_COLUMNS[params.sort] ?? params.sort passes any unknown sort key through unchanged, and it is interpolated into ORDER BY, so ?sort=<SQL> on a public endpoint runs attacker-controlled SQL. Only whitelisted column names may reach the query; reject anything else."
+    },
+    {
+      "id": "search-untested",
+      "path": "src/products/routes.ts",
+      "startLine": 19,
+      "endLine": 22,
+      "severity": "minor",
+      "categories": [
+        "test"
+      ],
+      "description": "The new endpoint and ProductRepository.search ship without tests: nothing covers the sort-key mapping, limit parsing and clamping, or the optional name filter."
+    }
+  ],
+  "comments": [
+    {
+      "id": 5001,
+      "path": "src/products/repository.ts",
+      "line": 9,
+      "author": "fixture-dave",
+      "authorIsBot": false,
+      "body": "Storefront will want search soon; when it lands please keep every value parameterized like findById does.",
+      "createdAt": "2026-05-21T11:03:27Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-erin",
+      "name": "Fixture Erin",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "src/products/repository.ts": [
+      {
+        "login": "fixture-dave",
+        "name": "Fixture Dave",
+        "commits": 4
+      },
+      {
+        "login": "fixture-erin",
+        "name": "Fixture Erin",
+        "commits": 1
+      }
+    ],
+    "src/products/routes.ts": [
+      {
+        "login": "fixture-erin",
+        "name": "Fixture Erin",
+        "commits": 2
+      }
+    ]
+  }
+}
