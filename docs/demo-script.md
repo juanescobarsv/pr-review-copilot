@@ -12,7 +12,7 @@ v1.2 (2026-11-28): no GIF encoder is installed (no ffmpeg, ImageMagick or Pillow
 
 Save as `docs/demo.gif` and add it under the README banner. Never record the Vercel login, tokens or `.env`.
 
-## Captured frames (v1.2)
+## Captured frames (v1.3, Precision Console, dark theme, 1440x900)
 
 | Frame | Step                                                                                 | File                                      |
 | ----- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
@@ -21,4 +21,4 @@ Save as `docs/demo.gif` and add it under the README banner. Never record the Ver
 | 3     | Tool trace of the finished recorded run (the replay is too fast to catch mid-stream) | `docs/screenshots/demo/03-tool-trace.png` |
 | 4     | Risk score and the critical SQL-injection finding                                    | `docs/screenshots/demo/04-findings.png`   |
 | 5     | Run detail page for the persisted run                                                | `docs/screenshots/demo/05-run-detail.png` |
-| 6     | Evals table with the real baselines                                                  | `docs/screenshots/demo/06-evals.png`      |
+| 6     | Evals: real baselines vs targets and the per-case pass/fail heatmap                  | `docs/screenshots/demo/06-evals.png`      |

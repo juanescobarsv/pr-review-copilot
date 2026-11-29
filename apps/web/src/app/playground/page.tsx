@@ -30,6 +30,11 @@ export default function PlaygroundPage() {
   return (
     <PageBody>
       <PageHeader title="Playground" meta="Recorded runs are free and replayed" />
+      {/* Static intro: paints with the shell, before the streamed form (keeps mobile LCP early). */}
+      <p className="max-w-3xl text-sm text-fg-2">
+        Pick a sample pull request or paste a GitHub PR URL, choose a model, and watch the agent
+        call its read-only MCP tools before it returns line-level findings and a risk score.
+      </p>
       {/* Fallback sizes equal the loaded panels (measured at 390 and 1360 px) so the swap causes no
           layout shift. Mobile stacks the form panel and the empty state; lg shows two columns. */}
       <Suspense

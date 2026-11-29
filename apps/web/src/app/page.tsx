@@ -66,7 +66,7 @@ async function Runs({ searchParams }: { searchParams: PageProps<"/">["searchPara
 export default function Home(props: PageProps<"/">) {
   return (
     <PageBody>
-      <PageHeader title="Dashboard" meta="UTC · newest 100 runs" />
+      <PageHeader title="Dashboard" meta={`UTC · newest ${WINDOW} runs`} />
       <p className="max-w-3xl text-xs text-fg-2">
         PR Review Copilot: a Claude Agent SDK reviewer that reads pull requests through a custom MCP
         server and posts structured, line-level findings with a risk score.

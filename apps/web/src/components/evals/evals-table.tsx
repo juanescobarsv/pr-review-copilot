@@ -193,18 +193,16 @@ export function EvalsTable({ summaries }: { summaries: readonly EvalRunSummary[]
   if (summaries.length === 0) return <EvalsEmpty />;
   const haiku = EVAL_TARGETS["claude-haiku-5-5"];
   const sonnet = EVAL_TARGETS["claude-sonnet-5-5"];
-  const first = summaries[0]!;
+  // Distinct values only, so mixed dataset versions or engines never read as one.
+  const uniq = (xs: string[]) => [...new Set(xs)].join(" / ");
+  const meta = `${uniq(summaries.map((s) => s.datasetVersion))} · ${uniq(summaries.map((s) => s.engine))} · ${uniq(summaries.map((s) => `${s.cases} cases`))}`;
   return (
     <div className="flex flex-col gap-4">
       {summaries.some((s) => s.synthetic) ? <SyntheticBanner /> : null}
       <Panel
         title="Eval runs"
         flush
-        meta={
-          <span className="font-mono">
-            {first.datasetVersion} · {first.engine} · {first.cases} cases
-          </span>
-        }
+        meta={<span className="font-mono">{meta}</span>}
         actions={<span>bar = score · tick = target</span>}
       >
         <DataTable

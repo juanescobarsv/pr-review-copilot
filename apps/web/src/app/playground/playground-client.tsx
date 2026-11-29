@@ -29,7 +29,7 @@ const radio = "flex min-h-11 items-center gap-2 text-sm text-fg md:min-h-8";
 function BudgetLine({ budget }: { budget: BudgetStatus | null }) {
   if (!budget) return <p className="text-xs text-fg-2">The budget status is unavailable.</p>;
   return (
-    <p className="font-mono text-xs tabular-nums text-fg-2" data-testid="budget-status">
+    <p className="font-mono text-2xs tabular-nums text-fg-2" data-testid="budget-status">
       Today&apos;s budget: {formatCost(budget.remainingUsd)} left of{" "}
       {formatCost(budget.dailyBudgetUsd)} ({budget.runs} of {budget.runLimit} runs used).
     </p>
@@ -56,7 +56,7 @@ function FinishedRun({ state, result }: { state: RunViewState; result: ReviewRes
           )}
           {state.runId !== null && (
             <a
-              className="text-sm text-accent underline"
+              className="inline-flex min-h-11 items-center text-sm text-accent underline md:min-h-0"
               href={`/runs/${state.runId}`}
               data-testid="run-link"
             >

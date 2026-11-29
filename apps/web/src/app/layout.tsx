@@ -42,7 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Nav />
+        {/* Full-height column behind the sticky sidebar, so its surface and hairline reach the page end. */}
+        <div className="md:border-r md:border-line md:bg-surface">
+          <Nav />
+        </div>
         <div id="content" tabIndex={-1} className="flex min-w-0 flex-col outline-none">
           {children}
         </div>

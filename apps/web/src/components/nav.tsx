@@ -60,7 +60,7 @@ function ActiveNavList() {
  */
 export function Nav() {
   return (
-    <header className="border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-[208px] md:flex-col md:border-r md:border-b-0">
+    <header className="border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-[208px] md:flex-col md:border-b-0">
       <div className="flex items-center justify-between gap-2 px-4 py-2 md:px-3 md:pt-4 md:pb-3">
         <Link
           href="/"

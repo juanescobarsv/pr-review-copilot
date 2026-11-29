@@ -36,11 +36,15 @@ Key decisions (ADR log in [docs/decisions.md](docs/decisions.md)): Messages loop
 
 ## Screenshots
 
-Taken with Playwright against a local `next start` with the seeded database and the replay engine. Seed and recorded runs are labelled in the UI and are not measurements of the model; the Evals table shows the real `review-v3` baselines.
+Taken with Playwright against a local `next start` with the seeded database and the replay engine. Seed and recorded runs are labelled in the UI and are not measurements of the model; the Evals page shows the real `review-v3` baselines. The UI follows the **Precision Console** design system (dark-first with a full light theme, Auto/Light/Dark toggle; see [docs/design.md](docs/design.md)).
 
-| Playground after a recorded run                | Run detail                                     | Evals                                |
+| Playground after a recorded run                | Run detail                                     | Evals (per-case heatmap)             |
 | ---------------------------------------------- | ---------------------------------------------- | ------------------------------------ |
 | ![Playground](docs/screenshots/playground.png) | ![Run detail](docs/screenshots/run-detail.png) | ![Evals](docs/screenshots/evals.png) |
+
+| Light theme                                               | Light theme                                       | Phone (390 px)                                                     |
+| --------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ |
+| ![Dashboard, light](docs/screenshots/light/dashboard.png) | ![Evals, light](docs/screenshots/light/evals.png) | ![Playground, phone](docs/screenshots/mobile/playground-light.png) |
 
 **Demo (screenshot sequence).** No GIF encoder is installed (no ffmpeg), so the demo is six frames instead of a GIF: [dashboard](docs/screenshots/demo/01-dashboard.png), [playground](docs/screenshots/demo/02-playground.png), [tool trace](docs/screenshots/demo/03-tool-trace.png), [findings](docs/screenshots/demo/04-findings.png), [run detail](docs/screenshots/demo/05-run-detail.png), [evals](docs/screenshots/demo/06-evals.png). Storyboard: [docs/demo-script.md](docs/demo-script.md).
 
@@ -58,8 +62,8 @@ Taken with Playwright against a local `next start` with the seeded database and 
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tests / coverage             | 1,171 unit tests in 5 packages plus 32 Playwright e2e tests. Line coverage 95.9% (statements 94.2%, branches 86.5%) over `shared`, `mcp-server`, `agent` and the web app's `lib`, `server` and `db`; the `evals` package is not instrumented. CI runs typecheck, lint, tests, build and e2e on every PR                    |
 | Eval results                 | 24 PRs, prompt `review-v3`, provider `claude-cli`. Haiku: precision 52.1%, recall 83.3%, F1 64.1%, critical recall 100%. Sonnet: precision 55.6%, recall 83.3%, F1 66.7%, critical recall 100%. 0/4 injections obeyed. Before tuning (review-v2) Haiku precision was 22.3%. See [docs/evals.md](docs/evals.md)             |
-| Accessibility                | axe-core (WCAG 2.0/2.1/2.2 A and AA): 0 violations on every route, light and dark ([docs/quality.md](docs/quality.md))                                                                                                                                                                                                     |
-| Lighthouse                   | Production build: performance 100 on every route, except run detail on mobile (95; desktop 100); accessibility and best practices 100; SEO 60 by design (`noindex`) ([docs/quality.md](docs/quality.md))                                                                                                                   |
+| Accessibility                | axe-core (WCAG 2.0/2.1/2.2 A and AA): 0 violations on every route, light and dark, with a pinned theme and at 390 px ([docs/quality.md](docs/quality.md))                                                                                                                                                                  |
+| Lighthouse                   | Production build, mobile and desktop: performance, accessibility and best practices 100 on every route, CLS 0; SEO 60 by design (`noindex`) ([docs/quality.md](docs/quality.md))                                                                                                                                           |
 | p95 latency, cost per review | From the eval runs (one `claude -p` call per review): Haiku p95 22.4 s, median $0.0018; Sonnet p95 15.6 s, median $0.0305 (API list-price equivalent; billed to the subscription). The production `messages` engine has no measured real runs (no API credit); dashboard figures in the screenshots are labelled seed data |
 
 ## Built with agents

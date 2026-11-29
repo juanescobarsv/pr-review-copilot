@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-/** Row of stats sharing one hairline frame; children are `Stat`s. Wraps to two columns on phones. */
 const FIXED_COLS = {
   // Fixed column counts for groups whose size is known, so the last row never leaves an empty gap.
   5: "sm:grid-cols-3 lg:grid-cols-5",
 } as const;
 
+/** Row of stats sharing one hairline frame; children are `Stat`s. Wraps to two columns on phones. */
 export function StatGroup({
   children,
   label,

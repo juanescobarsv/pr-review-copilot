@@ -39,6 +39,11 @@ async function Detail({ params }: { params: PageProps<"/runs/[id]">["params"] })
 export default function RunPage(props: PageProps<"/runs/[id]">) {
   return (
     <PageBody>
+      {/* Static intro: paints with the shell, before the streamed run data (keeps mobile LCP early). */}
+      <p className="max-w-3xl text-sm text-fg-2">
+        One stored review run: usage and cost, the agent&apos;s tool calls on a time axis, the
+        findings with their risk score, and the panel that posts selected comments to GitHub.
+      </p>
       <Suspense
         fallback={
           <Skeleton

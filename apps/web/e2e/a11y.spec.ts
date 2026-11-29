@@ -103,6 +103,40 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
+test("theme toggle pins a theme over the system one, survives reload and stays AA", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/evals");
+  const toggle = page.getByRole("group", { name: "Color theme" }).first();
+  await toggle.getByRole("button", { name: /Light/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  // Applied by the head script before hydration, so a pinned theme never flashes.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(toggle.getByRole("button", { name: /Light/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await axeViolations(page, "/evals")).toEqual([]);
+  await toggle.getByRole("button", { name: /Auto/ }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+});
+
+test("axe finds no violations at phone width", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const run = await runPath(page);
+  const found: string[] = [];
+  for (const path of ["/", "/playground", "/evals", run]) {
+    found.push(...(await axeViolations(page, `${path}`)));
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `${path} scrolls horizontally`).toBeLessThanOrEqual(0);
+  }
+  expect(found).toEqual([]);
+});
+
 test("keyboard focus is visible", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");
