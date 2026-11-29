@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataTable } from "./data-table";
 import { Heatmap } from "./heatmap";
+import { PageHeader } from "./page-header";
 import { Panel } from "./panel";
 import { riskBand } from "./risk";
 import { RiskDial } from "./risk-dial";
@@ -37,6 +38,36 @@ describe("Stat", () => {
     expect(screen.getByRole("term")).toHaveTextContent("Latency p95");
     expect(screen.getByTestId("p95")).toHaveTextContent("22.4");
     expect(screen.getByTestId("p95").className).toContain("font-mono");
+  });
+});
+
+describe("Stat dataStat and PageHeader mono", () => {
+  it("exposes data-stat on the value and sets a mono title on request", () => {
+    render(
+      <StatGroup label="Run stats">
+        <Stat label="Cost" value="$0.01" dataStat="Cost" />
+      </StatGroup>,
+    );
+    expect(screen.getByText("$0.01")).toHaveAttribute("data-stat", "Cost");
+    render(<PageHeader title="acme/shop #7" mono />);
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain("font-mono");
+  });
+});
+
+describe("StatGroup columns", () => {
+  it("uses fixed columns when asked, auto-fit otherwise", () => {
+    const { rerender } = render(
+      <StatGroup label="Fixed" columns={5}>
+        <Stat label="a" value="1" />
+      </StatGroup>,
+    );
+    expect(screen.getByLabelText("Fixed").className).toContain("lg:grid-cols-5");
+    rerender(
+      <StatGroup label="Auto">
+        <Stat label="a" value="1" />
+      </StatGroup>,
+    );
+    expect(screen.getByLabelText("Auto").className).toContain("auto-fit");
   });
 });
 

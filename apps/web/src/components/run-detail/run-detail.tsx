@@ -1,5 +1,7 @@
 import { ReviewResult, type RunDetail } from "@prc/shared";
 import { ToolTrace } from "@/components/run";
+import { EmptyState } from "@/components/ui/states";
+import { Panel } from "@/components/ui/panel";
 import type { ToolCallView } from "@/lib/run-stream";
 import { RunHeader } from "./run-header";
 import { RunReviewClient } from "./run-review-client";
@@ -30,31 +32,28 @@ export function RunDetailView({
   // Never trust stored JSON: only parse output reaches the result view.
   const parsed = run.result === null ? null : ReviewResult.safeParse(run.result);
   return (
-    <div className="flex flex-col gap-8">
+    <>
       <RunHeader run={run} />
-      <section aria-label="Run trace" className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">Tool trace ({run.toolCalls.length})</h2>
-        <ToolTrace calls={toolCallViews(run)} />
-      </section>
-      {parsed?.success ? (
-        <RunReviewClient
-          runId={run.id}
-          result={parsed.data}
-          partial={run.partial}
-          skippedFiles={run.skippedFiles}
-          prUrl={run.prUrl}
-          post={run.post}
-          disabledReason={disabledReason}
-        />
-      ) : (
-        <p
-          role="note"
-          className="rounded border border-dashed border-neutral-400 p-4 text-sm"
-          data-testid="no-result"
-        >
-          This run has no review result.
-        </p>
-      )}
-    </div>
+      <div className="flex flex-col gap-4">
+        <Panel title={`Tool trace (${run.toolCalls.length})`} flush>
+          <ToolTrace calls={toolCallViews(run)} />
+        </Panel>
+        {parsed?.success ? (
+          <RunReviewClient
+            runId={run.id}
+            result={parsed.data}
+            partial={run.partial}
+            skippedFiles={run.skippedFiles}
+            prUrl={run.prUrl}
+            post={run.post}
+            disabledReason={disabledReason}
+          />
+        ) : (
+          <EmptyState title="No review result" testId="no-result">
+            This run has no review result.
+          </EmptyState>
+        )}
+      </div>
+    </>
   );
 }

@@ -97,6 +97,15 @@ describe("RunDetailView", () => {
     expect(screen.getByRole("region", { name: "Post review" })).toBeInTheDocument();
   });
 
+  it("shows the PR id as a mono h1 with the model tag and a status pill", () => {
+    render(<RunDetailView run={makeRun()} />);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent("acme/shop #7");
+    expect(h1.className).toContain("font-mono");
+    expect(screen.getByRole("region", { name: /Tool trace \(2\)/ })).toBeInTheDocument();
+    expect(screen.getAllByText("Succeeded").length).toBeGreaterThan(1);
+  });
+
   it("renders tool input as text, never markup", () => {
     const { container } = render(<RunDetailView run={makeRun()} />);
     expect(container.querySelector("script")).toBeNull();

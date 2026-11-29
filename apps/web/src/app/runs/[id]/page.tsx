@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { SectionError, Skeleton } from "@/components/dashboard/dashboard";
+import { PageBody } from "@/components/ui/page-header";
 import { RunDetailView } from "@/components/run-detail/run-detail";
 import { disabledReasonFor } from "@/components/posting/disabled-reason";
 import { getDb } from "@/db/client";
@@ -37,10 +38,17 @@ async function Detail({ params }: { params: PageProps<"/runs/[id]">["params"] })
 
 export default function RunPage(props: PageProps<"/runs/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-8">
-      <Suspense fallback={<Skeleton label="Loading run" height="h-64" />}>
+    <PageBody>
+      <Suspense
+        fallback={
+          <Skeleton
+            label="Loading run"
+            height="h-[2088px] md:h-[1825px] lg:h-[1455px] xl:h-[1344px]"
+          />
+        }
+      >
         <Detail params={props.params} />
       </Suspense>
-    </main>
+    </PageBody>
   );
 }

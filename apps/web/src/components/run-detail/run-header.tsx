@@ -1,5 +1,8 @@
 import { cacheReadShare, type ModelId, type RunDetail } from "@prc/shared";
 import { formatCost } from "@/components/run";
+import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGroup } from "@/components/ui/stat";
+import { StatusPill, Tag, type Tone } from "@/components/ui/status-pill";
 import { formatMs, formatPercent } from "@/lib/dashboard-stats";
 
 const MODEL_LABEL: Record<ModelId, string> = {
@@ -16,6 +19,15 @@ const STATUS_LABEL: Record<string, string> = {
   timed_out: "Timed out",
   invalid_output: "Invalid output",
   cancelled: "Cancelled",
+};
+const STATUS_PILL: Record<string, { tone: Tone; icon: string }> = {
+  running: { tone: "accent", icon: "●" },
+  succeeded: { tone: "good", icon: "✓" },
+  failed: { tone: "critical", icon: "✕" },
+  capped: { tone: "warning", icon: "▲" },
+  timed_out: { tone: "warning", icon: "▲" },
+  invalid_output: { tone: "serious", icon: "◆" },
+  cancelled: { tone: "neutral", icon: "○" },
 };
 
 const nf = new Intl.NumberFormat("en-US");
@@ -38,29 +50,30 @@ export function RunHeader({ run }: { run: RunDetail }) {
     ["Cost", formatCost(run.costUsd)],
     ["Latency", formatMs(run.latencyMs)],
   ];
+  const pill = STATUS_PILL[run.status] ?? { tone: "neutral" as Tone, icon: "○" };
   return (
-    <header className="flex flex-col gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {run.owner}/{run.repo} #{run.prNumber}
-        </h1>
-        <p className="mt-1 break-all font-mono text-xs text-neutral-600 dark:text-neutral-400">
-          {run.prUrl}
-        </p>
-      </div>
-      <dl aria-label="Run statistics" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <>
+      <PageHeader
+        mono
+        title={`${run.owner}/${run.repo} #${run.prNumber}`}
+        meta={<span className="font-mono text-xs break-all text-fg-2">{run.prUrl}</span>}
+        badge={
+          <span className="flex items-center gap-2">
+            <Tag>{MODEL_LABEL[run.model]}</Tag>
+            <StatusPill
+              boxed
+              tone={pill.tone}
+              icon={pill.icon}
+              label={STATUS_LABEL[run.status] ?? "Unknown"}
+            />
+          </span>
+        }
+      />
+      <StatGroup label="Run statistics" columns={5}>
         {items.map(([k, v]) => (
-          <div
-            key={k}
-            className="min-w-0 rounded border border-neutral-300 p-2 dark:border-neutral-700"
-          >
-            <dt className="text-xs text-neutral-600 dark:text-neutral-400">{k}</dt>
-            <dd className="break-words text-sm font-medium tabular-nums" data-stat={k}>
-              {v}
-            </dd>
-          </div>
+          <Stat key={k} label={k} value={v} dataStat={k} />
         ))}
-      </dl>
-    </header>
+      </StatGroup>
+    </>
   );
 }

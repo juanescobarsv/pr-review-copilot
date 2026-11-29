@@ -6,6 +6,8 @@ import { ModelId, ReviewResult, type BudgetStatus, type ReviewRunRequestInput } 
 import { useRunStream, type RunViewState } from "@/lib/run-stream";
 import { RunTracePanel, formatCost } from "@/components/run";
 import { ReviewResultView } from "@/components/review";
+import { Panel } from "@/components/ui/panel";
+import { EmptyState, buttonClass } from "@/components/ui/states";
 import { PostReviewPanel } from "@/components/posting/post-review-panel";
 import { buildRequest, type PlaygroundForm } from "./form-logic";
 
@@ -20,12 +22,14 @@ const MODEL_LABEL: Record<ModelId, string> = {
 };
 
 const field =
-  "w-full rounded border border-neutral-500 bg-transparent px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2";
+  "h-11 w-full rounded-control border border-line-strong bg-bg px-2 text-sm text-fg md:h-8";
+const label = "text-xs text-fg-2";
+const radio = "flex min-h-11 items-center gap-2 text-sm text-fg md:min-h-8";
 
 function BudgetLine({ budget }: { budget: BudgetStatus | null }) {
-  if (!budget) return <p className="text-sm">The budget status is unavailable.</p>;
+  if (!budget) return <p className="text-xs text-fg-2">The budget status is unavailable.</p>;
   return (
-    <p className="text-sm" data-testid="budget-status">
+    <p className="font-mono text-xs tabular-nums text-fg-2" data-testid="budget-status">
       Today&apos;s budget: {formatCost(budget.remainingUsd)} left of{" "}
       {formatCost(budget.dailyBudgetUsd)} ({budget.runs} of {budget.runLimit} runs used).
     </p>
@@ -39,21 +43,27 @@ function FinishedRun({ state, result }: { state: RunViewState; result: ReviewRes
   );
   const recorded = state.source === "recorded";
   return (
-    <div className="space-y-4">
-      {recorded && (
-        <p
-          data-testid="recorded-label"
-          className="inline-block rounded border border-neutral-500 px-2 py-1 text-xs font-semibold"
-        >
-          Recorded run (replayed, no model call)
-        </p>
-      )}
-      {state.runId !== null && (
-        <p className="text-sm">
-          <a className="underline" href={`/runs/${state.runId}`} data-testid="run-link">
-            Open run details
-          </a>
-        </p>
+    <div className="flex min-w-0 flex-col gap-4">
+      {(recorded || state.runId !== null) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {recorded && (
+            <p
+              data-testid="recorded-label"
+              className="inline-block rounded-tag border border-line-strong px-1.5 py-px text-2xs text-fg-2"
+            >
+              Recorded run (replayed, no model call)
+            </p>
+          )}
+          {state.runId !== null && (
+            <a
+              className="text-sm text-accent underline"
+              href={`/runs/${state.runId}`}
+              data-testid="run-link"
+            >
+              Open run details
+            </a>
+          )}
+        </div>
       )}
       <ReviewResultView
         result={result}
@@ -139,63 +149,71 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
     setTimeout(() => keyRef.current?.focus(), 0);
   }
 
+  const idle = state.phase === "idle";
   return (
-    <div className="space-y-6">
-      <BudgetLine budget={budget} />
-      <form onSubmit={submit} noValidate className="space-y-4" aria-label="Review request">
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Pull request</legend>
-          <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-2">
+    <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <Panel title="Configuration">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="flex flex-col gap-4"
+          aria-label="Review request"
+        >
+          <BudgetLine budget={budget} />
+          <fieldset className="flex flex-col gap-2">
+            <legend className={`${label} mb-1`}>Pull request</legend>
+            <div className="flex flex-wrap gap-x-4">
+              <label className={radio}>
+                <input
+                  type="radio"
+                  name="source"
+                  className="accent-accent"
+                  checked={form.source === "sample"}
+                  onChange={() => set("source", "sample")}
+                  disabled={samples.length === 0}
+                />
+                Sample
+              </label>
+              <label className={radio}>
+                <input
+                  type="radio"
+                  name="source"
+                  className="accent-accent"
+                  checked={form.source === "url"}
+                  onChange={() => set("source", "url")}
+                />
+                PR URL
+              </label>
+            </div>
+            {form.source === "sample" ? (
+              <select
+                aria-label="Sample"
+                className={field}
+                value={form.sampleId}
+                onChange={(e) => set("sampleId", e.target.value)}
+              >
+                {samples.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            ) : (
               <input
-                type="radio"
-                name="source"
-                checked={form.source === "sample"}
-                onChange={() => set("source", "sample")}
-                disabled={samples.length === 0}
+                type="url"
+                aria-label="Pull request URL"
+                placeholder="https://github.com/owner/repo/pull/1"
+                className={`${field} font-mono`}
+                value={form.prUrl}
+                onChange={(e) => set("prUrl", e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
               />
-              Sample
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="source"
-                checked={form.source === "url"}
-                onChange={() => set("source", "url")}
-              />
-              PR URL
-            </label>
-          </div>
-          {form.source === "sample" ? (
-            <select
-              aria-label="Sample"
-              className={field}
-              value={form.sampleId}
-              onChange={(e) => set("sampleId", e.target.value)}
-            >
-              {samples.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="url"
-              aria-label="Pull request URL"
-              placeholder="https://github.com/owner/repo/pull/1"
-              className={field}
-              value={form.prUrl}
-              onChange={(e) => set("prUrl", e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          )}
-        </fieldset>
+            )}
+          </fieldset>
 
-        <div className="flex flex-wrap gap-6">
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">Model</span>
+          <label className="flex flex-col gap-1">
+            <span className={label}>Model</span>
             <select
               aria-label="Model"
               className={field}
@@ -209,8 +227,8 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">Mode</span>
+          <label className="flex flex-col gap-1">
+            <span className={label}>Mode</span>
             <select
               aria-label="Mode"
               className={field}
@@ -222,87 +240,90 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
               <option value="live">Live (calls the model)</option>
             </select>
           </label>
-        </div>
 
-        <fieldset className="space-y-2" disabled={recorded}>
-          <legend className="text-sm font-medium">API key</legend>
-          <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-2">
+          <fieldset className="flex flex-col gap-1 disabled:opacity-60" disabled={recorded}>
+            <legend className={`${label} mb-1`}>API key</legend>
+            <label className={radio}>
               <input
                 type="radio"
                 name="keySource"
+                className="accent-accent"
                 checked={!usesByo}
                 onChange={() => set("keySource", "server")}
               />
               Server key (counts against the daily budget)
             </label>
-            <label className="flex items-center gap-2">
+            <label className={radio}>
               <input
                 type="radio"
                 name="keySource"
+                className="accent-accent"
                 checked={usesByo}
                 onChange={() => set("keySource", "byo")}
               />
               Bring my own key
             </label>
-          </div>
-          {usesByo && (
-            <div className="space-y-1">
-              <input
-                ref={keyRef}
-                type="password"
-                aria-label="Anthropic API key"
-                className={field}
-                value={form.byoKey}
-                onChange={(e) => set("byoKey", e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                Sent once with this request. It is never stored in the browser or on the server.
-              </p>
-            </div>
+            {usesByo && (
+              <div className="flex flex-col gap-1">
+                <input
+                  ref={keyRef}
+                  type="password"
+                  aria-label="Anthropic API key"
+                  className={`${field} font-mono`}
+                  value={form.byoKey}
+                  onChange={(e) => set("byoKey", e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <p className="text-xs text-fg-2">
+                  Sent once with this request. It is never stored in the browser or on the server.
+                </p>
+              </div>
+            )}
+          </fieldset>
+
+          {errors.length > 0 && (
+            <ul
+              role="alert"
+              aria-label="Form errors"
+              className="list-disc pl-5 text-sm text-critical-fg"
+            >
+              {errors.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
           )}
-        </fieldset>
 
-        {errors.length > 0 && (
-          <ul
-            role="alert"
-            aria-label="Form errors"
-            className="list-disc pl-5 text-sm text-red-800 dark:text-red-300"
-          >
-            {errors.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
+          <button type="submit" disabled={busy} className={`${buttonClass("primary")} w-full`}>
+            Run review
+          </button>
+        </form>
+      </Panel>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        {idle && (
+          <EmptyState title="No run yet" testId="playground-empty">
+            Pick a sample and run a review. The trace, findings and posting controls appear here.
+          </EmptyState>
         )}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
-        >
-          Run review
-        </button>
-      </form>
-
-      <RunTracePanel
-        state={state}
-        onCancel={cancel}
-        onRetry={state.error && lastRequest ? () => void start(lastRequest) : undefined}
-      />
-      {state.error?.kind === "budget_exceeded" && (
-        <button
-          type="button"
-          onClick={useOwnKey}
-          className="rounded border border-neutral-500 px-3 py-2 text-sm font-medium"
-        >
-          Use my own key
-        </button>
-      )}
-      {parsedResult && (
-        <FinishedRun key={state.runId ?? "run"} state={state} result={parsedResult} />
-      )}
+        <RunTracePanel
+          state={state}
+          onCancel={cancel}
+          onRetry={state.error && lastRequest ? () => void start(lastRequest) : undefined}
+        />
+        {state.error?.kind === "budget_exceeded" && (
+          <button
+            type="button"
+            onClick={useOwnKey}
+            className={`${buttonClass("secondary")} self-start`}
+          >
+            Use my own key
+          </button>
+        )}
+        {parsedResult && (
+          <FinishedRun key={state.runId ?? "run"} state={state} result={parsedResult} />
+        )}
+      </div>
     </div>
   );
 }

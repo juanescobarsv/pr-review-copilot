@@ -32,6 +32,12 @@ export function RunReviewClient({
   const selection = useMemo(() => ({ selected, onChange }), [selected, onChange]);
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <ReviewResultView
+        result={result}
+        partial={partial}
+        skippedFiles={skippedFiles}
+        selection={selection}
+      />
       <PostReviewPanel
         runId={runId}
         commentCount={result.comments.length}
@@ -40,12 +46,6 @@ export function RunReviewClient({
         disabledReason={disabledReason}
         prUrl={prUrl}
         post={post}
-      />
-      <ReviewResultView
-        result={result}
-        partial={partial}
-        skippedFiles={skippedFiles}
-        selection={selection}
       />
     </div>
   );

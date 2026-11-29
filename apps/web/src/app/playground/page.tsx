@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import type { BudgetStatus } from "@prc/shared";
 import { Skeleton } from "@/components/dashboard/dashboard";
+import { PageBody, PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { listSamples } from "@/server/samples";
@@ -27,13 +28,23 @@ async function Playground() {
 
 export default function PlaygroundPage() {
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Playground</h1>
-      {/* Same height as the loaded budget line and form (444 px below sm, 324 px from sm), so the
-          swap causes no layout shift (Lighthouse mobile CLS was 0.08 with h-64). */}
-      <Suspense fallback={<Skeleton label="Loading playground" height="h-[444px] sm:h-[324px]" />}>
+    <PageBody>
+      <PageHeader title="Playground" meta="Recorded runs are free and replayed" />
+      {/* Fallback sizes equal the loaded panels (measured at 390 and 1360 px) so the swap causes no
+          layout shift. Mobile stacks the form panel and the empty state; lg shows two columns. */}
+      <Suspense
+        fallback={
+          <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <Skeleton label="Loading playground" height="h-[582px] md:h-[481px] lg:h-[498px]" />
+            <div
+              aria-hidden="true"
+              className="h-[103px] rounded-panel border border-line bg-surface lg:h-[84px]"
+            />
+          </div>
+        }
+      >
         <Playground />
       </Suspense>
-    </main>
+    </PageBody>
   );
 }
