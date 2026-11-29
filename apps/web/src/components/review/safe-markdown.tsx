@@ -94,7 +94,7 @@ const components: Components = {
         href={safe}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        className="text-accent underline underline-offset-2"
       >
         {children}
       </a>
@@ -103,7 +103,7 @@ const components: Components = {
   code({ children, className }) {
     return (
       <code
-        className={`rounded bg-black/10 px-1 py-0.5 font-mono text-[0.9em] dark:bg-white/15 ${className ?? ""}`}
+        className={`rounded-code bg-raised px-1 py-0.5 font-mono text-[0.9em] ${className ?? ""}`}
       >
         {children}
       </code>
@@ -111,7 +111,7 @@ const components: Components = {
   },
   pre({ children }) {
     return (
-      <pre className="my-2 overflow-x-auto rounded bg-black/10 p-2 text-xs dark:bg-white/10">
+      <pre className="my-2 overflow-x-auto rounded-code bg-raised p-2 font-mono text-xs">
         {children}
       </pre>
     );

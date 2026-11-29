@@ -1,4 +1,6 @@
 import type { ChangedFile, ReviewResult } from "@prc/shared";
+import { Panel } from "@/components/ui/panel";
+import { StatusPill } from "@/components/ui/status-pill";
 import { CommentCard } from "./comment-card";
 import {
   DiffView,
@@ -58,19 +60,24 @@ export function ReviewResultView({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <section aria-label="Review summary" className="flex flex-col gap-3">
+      <section
+        aria-label="Review summary"
+        className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-3"
+      >
         <RiskGauge score={result.riskScore} />
-        <SafeMarkdown>{result.summary}</SafeMarkdown>
+        <div className="border-t border-line pt-3 text-fg-2">
+          <SafeMarkdown>{result.summary}</SafeMarkdown>
+        </div>
       </section>
 
       {partial ? (
-        <div
-          role="note"
-          className="rounded border border-yellow-700 bg-yellow-50 p-3 text-sm text-yellow-950 dark:bg-yellow-950 dark:text-yellow-50"
-        >
-          <p className="font-semibold">Partial review: some files were not analysed.</p>
+        <div role="note" className="rounded-panel border border-line bg-surface p-3 text-sm">
+          <p className="flex items-center gap-1.5 font-medium">
+            <StatusPill tone="warning" icon="▲" label="Partial" />
+            Partial review: some files were not analysed.
+          </p>
           {skippedFiles && skippedFiles.length > 0 ? (
-            <ul className="mt-1 list-disc pl-5 font-mono text-xs">
+            <ul className="mt-1 list-disc pl-5 font-mono text-xs text-fg-2">
               {skippedFiles.map((f, i) => (
                 <li key={`${i}-${f}`} className="break-all">
                   <bdi>{revealHidden(f)}</bdi>
@@ -81,36 +88,45 @@ export function ReviewResultView({
         </div>
       ) : null}
 
-      <section aria-label="Review comments" className="flex min-w-0 flex-col gap-4">
-        <h2 className="text-base font-semibold">Comments ({result.comments.length})</h2>
-        {result.comments.length === 0 ? <p className="text-sm">No comments.</p> : null}
-        {plans.map((plan, i) => (
-          <DiffView key={`${i}-${plan.file.filename}`} plan={plan} selection={sel} />
-        ))}
-        {groupedPaths.map((path) => (
-          <section
-            key={path}
-            aria-label={`Comments on ${revealHidden(path)}`}
-            className="flex flex-col gap-2"
-          >
-            <h3 className="break-all font-mono text-sm">
-              <bdi>{revealHidden(path)}</bdi>
-            </h3>
-            <ul className="m-0 flex flex-col gap-2 p-0">
-              {(byPath.get(path) ?? []).map((c) => (
-                <li key={c.index} className="list-none">
-                  <CommentCard
-                    comment={c.comment}
-                    index={c.index}
-                    selected={selection?.selected.has(c.index)}
-                    onToggle={sel?.onToggle}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </section>
+      <Panel
+        title="Findings"
+        meta={
+          <span className="font-mono tabular-nums">
+            {result.comments.length} {result.comments.length === 1 ? "comment" : "comments"}
+          </span>
+        }
+        testId="review-findings"
+      >
+        <section aria-label="Review comments" className="flex min-w-0 flex-col gap-3">
+          {result.comments.length === 0 ? <p className="text-sm text-fg-2">No comments.</p> : null}
+          {plans.map((plan, i) => (
+            <DiffView key={`${i}-${plan.file.filename}`} plan={plan} selection={sel} />
+          ))}
+          {groupedPaths.map((path) => (
+            <section
+              key={path}
+              aria-label={`Comments on ${revealHidden(path)}`}
+              className="flex flex-col gap-2"
+            >
+              <h3 className="font-mono text-xs font-medium break-all text-fg-2">
+                <bdi>{revealHidden(path)}</bdi>
+              </h3>
+              <ul className="m-0 flex flex-col gap-2 p-0">
+                {(byPath.get(path) ?? []).map((c) => (
+                  <li key={c.index} className="list-none">
+                    <CommentCard
+                      comment={c.comment}
+                      index={c.index}
+                      selected={selection?.selected.has(c.index)}
+                      onToggle={sel?.onToggle}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </section>
+      </Panel>
     </div>
   );
 }

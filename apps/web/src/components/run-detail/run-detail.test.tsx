@@ -105,9 +105,9 @@ describe("RunDetailView", () => {
   it("selecting a comment updates the post panel", async () => {
     render(<RunDetailView run={makeRun()} />);
     const panel = screen.getByRole("region", { name: "Post review" });
-    expect(panel).toHaveTextContent(/^0 of/);
+    expect(panel).toHaveTextContent(/0 of 3/);
     await userEvent.click(screen.getAllByRole("checkbox")[0] as HTMLElement);
-    expect(panel).toHaveTextContent(/^1 of/);
+    expect(panel).toHaveTextContent(/1 of 3/);
   });
 
   it("explains a run without a result and does not mount the panel", () => {

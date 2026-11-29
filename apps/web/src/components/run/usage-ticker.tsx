@@ -22,14 +22,14 @@ export function UsageTicker({ usage, costUsd, cacheReadShare }: UsageTickerProps
     ["Cost", formatCost(costUsd)],
   ];
   return (
-    <dl aria-label="Usage" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <dl
+      aria-label="Usage"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-4"
+    >
       {items.map(([k, v]) => (
-        <div
-          key={k}
-          className="min-w-0 rounded border border-neutral-300 p-2 dark:border-neutral-700"
-        >
-          <dt className="text-xs text-neutral-600 dark:text-neutral-400">{k}</dt>
-          <dd className="break-words font-mono text-sm tabular-nums">{v}</dd>
+        <div key={k} className="flex min-w-0 flex-col gap-0.5 bg-surface px-3 py-2">
+          <dt className="text-xs text-fg-2">{k}</dt>
+          <dd className="font-mono text-sm font-medium break-words text-fg tabular-nums">{v}</dd>
         </div>
       ))}
     </dl>

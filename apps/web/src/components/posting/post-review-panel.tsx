@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import type { PostState } from "@prc/shared";
+import { Panel } from "@/components/ui/panel";
+import { buttonClass } from "@/components/ui/states";
 import { PostRefusal, REFUSAL_MESSAGES } from "@/server/posting/reasons";
 
 export interface PostReviewPanelProps {
@@ -96,72 +98,79 @@ export function PostReviewPanel({
   if (posted !== null) {
     const link = safeGithubUrl(posted.htmlUrl) ?? safeGithubUrl(prUrl);
     return (
-      <section
-        aria-label="Post review"
-        className="rounded border border-neutral-500 p-3 text-sm"
-        data-testid="post-state"
-        data-state="posted"
-      >
-        <p role="status">
-          Posted {posted.count} {posted.count === 1 ? "comment" : "comments"} as one review.{" "}
-          {link !== null && (
-            <a className="underline" href={link} target="_blank" rel="noopener noreferrer">
-              View on GitHub
-            </a>
-          )}
-        </p>
-      </section>
+      <Panel title="Post review">
+        <div data-testid="post-state" data-state="posted" className="text-sm">
+          <p role="status">
+            <span aria-hidden="true" className="text-good-fg">
+              ✓{" "}
+            </span>
+            Posted {posted.count} {posted.count === 1 ? "comment" : "comments"} as one review.{" "}
+            {link !== null && (
+              <a
+                className="text-accent underline underline-offset-2"
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View on GitHub
+              </a>
+            )}
+          </p>
+        </div>
+      </Panel>
     );
   }
 
   const all = Array.from({ length: commentCount }, (_, i) => i);
   return (
-    <section
-      aria-label="Post review"
-      className="rounded border border-neutral-500 p-3 text-sm"
-      data-testid="post-state"
-      data-state={blocked ? "disabled" : "ready"}
-    >
-      <p>
-        {idxs.length} of {commentCount} comments selected.
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="rounded border border-neutral-500 px-2 py-1 disabled:opacity-60"
-          disabled={busy || idxs.length === commentCount}
-          onClick={() => onSelectionChange(new Set(all))}
-        >
-          Select all
-        </button>
-        <button
-          type="button"
-          className="rounded border border-neutral-500 px-2 py-1 disabled:opacity-60"
-          disabled={busy || idxs.length === 0}
-          onClick={() => onSelectionChange(new Set())}
-        >
-          Select none
-        </button>
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={!canPost}
-          aria-describedby={blocked ? "post-disabled-reason" : undefined}
-          className="rounded bg-neutral-900 px-3 py-1 font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
-        >
-          {busy ? "Posting..." : "Post review"}
-        </button>
+    <Panel title="Post review">
+      <div data-testid="post-state" data-state={blocked ? "disabled" : "ready"} className="text-sm">
+        <p className="mb-2 font-mono text-xs text-fg-2 tabular-nums">
+          {`${idxs.length} of ${commentCount} comments selected.`}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={buttonClass("secondary")}
+            disabled={busy || idxs.length === commentCount}
+            onClick={() => onSelectionChange(new Set(all))}
+          >
+            Select all
+          </button>
+          <button
+            type="button"
+            className={buttonClass("secondary")}
+            disabled={busy || idxs.length === 0}
+            onClick={() => onSelectionChange(new Set())}
+          >
+            Select none
+          </button>
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={!canPost}
+            aria-describedby={blocked ? "post-disabled-reason" : undefined}
+            className={buttonClass("primary")}
+          >
+            {busy ? "Posting..." : "Post review"}
+          </button>
+        </div>
+        {blocked && (
+          <p
+            id="post-disabled-reason"
+            data-testid="post-disabled-reason"
+            className="mt-2 text-fg-2"
+          >
+            {disabledReason}
+          </p>
+        )}
+        {refusal !== null && (
+          <p role="alert" className="mt-2 flex items-center gap-1.5 text-critical-fg">
+            <span aria-hidden="true">✕</span>
+            <span data-testid="post-refusal">{refusal}</span>
+          </p>
+        )}
       </div>
-      {blocked && (
-        <p id="post-disabled-reason" data-testid="post-disabled-reason" className="mt-2">
-          {disabledReason}
-        </p>
-      )}
-      {refusal !== null && (
-        <p role="alert" data-testid="post-refusal" className="mt-2 text-red-800 dark:text-red-300">
-          {refusal}
-        </p>
-      )}
-    </section>
+    </Panel>
   );
 }

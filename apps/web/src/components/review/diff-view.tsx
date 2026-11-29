@@ -109,8 +109,8 @@ export interface DiffViewProps {
 }
 
 const ROW = {
-  add: "bg-green-100 dark:bg-green-950/60",
-  del: "bg-red-100 dark:bg-red-950/60",
+  add: "bg-raised text-good-fg",
+  del: "bg-raised text-critical-fg",
   context: "",
 } as const;
 const SIGN = { add: "+", del: "-", context: " " } as const;
@@ -132,34 +132,34 @@ export function DiffView({ plan, selection }: DiffViewProps) {
   return (
     <section
       aria-label={`Diff of ${name}`}
-      className="@container min-w-0 rounded border border-slate-400"
+      className="@container min-w-0 rounded-panel border border-line bg-surface"
     >
-      <h3 className="break-all border-b border-slate-400 bg-black/5 px-3 py-2 font-mono text-sm dark:bg-white/10">
+      <h3 className="border-b border-line bg-raised px-3 py-1.5 font-mono text-xs font-medium break-all">
         <bdi>{name}</bdi>
       </h3>
       {file.patch === undefined ? (
-        <p className="p-3 text-sm">No diff available for this file.</p>
+        <p className="p-3 text-sm text-fg-2">No diff available for this file.</p>
       ) : plan.segments.length > 0 ? (
         <div
           tabIndex={0}
           role="region"
           aria-label={`Scrollable diff for ${name}`}
-          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600"
+          className="overflow-x-auto focus-visible:outline-offset-[-2px]"
         >
-          <table className="w-full min-w-max border-collapse font-mono text-xs">
+          <table className="w-full min-w-max border-collapse font-mono text-xs tabular-nums">
             <caption className="sr-only">Unified diff of {name}</caption>
             <tbody>
               {plan.segments.map((s, si) => {
                 if (s.kind === "hunk") {
                   return (
-                    <tr key={si} className="text-center opacity-70">
+                    <tr key={si} className="text-center text-fg-3">
                       <td colSpan={3}>{"\u22EF"} next hunk</td>
                     </tr>
                   );
                 }
                 if (s.kind === "gap") {
                   return (
-                    <tr key={si} className="text-center opacity-70">
+                    <tr key={si} className="text-center text-fg-3">
                       <td colSpan={3}>
                         {"⋯"} {s.hidden} unchanged or uncommented lines hidden
                       </td>
@@ -171,10 +171,10 @@ export function DiffView({ plan, selection }: DiffViewProps) {
                 return (
                   <Fragment key={si}>
                     <tr className={ROW[l.type]} data-line-type={l.type}>
-                      <td className="w-10 select-none px-2 text-right opacity-70">
+                      <td className="w-10 px-2 text-right text-fg-3 select-none">
                         {l.oldLine ?? ""}
                       </td>
-                      <td className="w-10 select-none px-2 text-right opacity-70">
+                      <td className="w-10 px-2 text-right text-fg-3 select-none">
                         {l.newLine ?? ""}
                       </td>
                       <td className="whitespace-pre pr-3">
@@ -185,10 +185,7 @@ export function DiffView({ plan, selection }: DiffViewProps) {
                     </tr>
                     {here ? (
                       <tr>
-                        <td
-                          colSpan={3}
-                          className="whitespace-normal bg-white p-2 font-sans dark:bg-slate-950"
-                        >
+                        <td colSpan={3} className="bg-bg p-2 font-sans whitespace-normal">
                           <ul className="sticky left-0 m-0 flex w-[calc(100cqw-1rem)] flex-col gap-2 p-0">
                             {here.map(card)}
                           </ul>
@@ -203,7 +200,7 @@ export function DiffView({ plan, selection }: DiffViewProps) {
         </div>
       ) : null}
       {plan.truncated ? (
-        <p role="note" className="border-t border-slate-400 p-2 text-xs">
+        <p role="note" className="border-t border-line p-2 text-xs text-fg-2">
           Diff truncated: only the first {plan.rows} rows are shown.
         </p>
       ) : null}
@@ -211,9 +208,9 @@ export function DiffView({ plan, selection }: DiffViewProps) {
         <div
           role="group"
           aria-label="Comments outside the visible diff"
-          className="border-t border-slate-400 p-3"
+          className="border-t border-line p-3"
         >
-          <p className="mb-2 text-xs font-semibold">Comments outside the visible diff</p>
+          <p className="mb-2 text-xs font-medium text-fg-2">Comments outside the visible diff</p>
           <ul className="m-0 flex flex-col gap-2 p-0">{plan.offDiff.map(card)}</ul>
         </div>
       ) : null}

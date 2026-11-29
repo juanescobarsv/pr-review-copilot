@@ -1,3 +1,5 @@
+import { ErrorState, buttonClass } from "@/components/ui/states";
+import { StatusPill } from "@/components/ui/status-pill";
 import { errorMessage, isRetryable, type RunViewState } from "@/lib/run-stream";
 
 const MAX_LISTED_FILES = 20;
@@ -37,7 +39,7 @@ export function progressText(s: Pick<RunViewState, "phase" | "step" | "status">)
 export function RunStatusLive({ state }: { state: RunViewState }) {
   const text = progressText(state);
   return (
-    <p role="status" aria-live="polite" className="text-sm font-medium">
+    <p role="status" aria-live="polite" className="text-sm font-medium text-fg">
       {text}
       {state.phase === "streaming" || state.phase === "connecting" ? "…" : ""}
     </p>
@@ -52,10 +54,10 @@ export function RunNotices({
   if (!partial && skippedFiles.length === 0) return null;
   const listed = skippedFiles.slice(0, MAX_LISTED_FILES);
   return (
-    <div
-      role="note"
-      className="rounded border border-amber-700 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
-    >
+    <div role="note" className="rounded-panel border border-line bg-surface p-3 text-sm text-fg-2">
+      <p className="mb-1">
+        <StatusPill tone="warning" icon="▲" label="Partial review" />
+      </p>
       {partial && <p>This pull request was only partly loaded, so the review may be incomplete.</p>}
       {skippedFiles.length > 0 && (
         <>
@@ -64,7 +66,7 @@ export function RunNotices({
           </p>
           <ul className="mt-1 list-disc pl-5">
             {listed.map((f, i) => (
-              <li key={i} className="break-all font-mono text-xs">
+              <li key={i} className="font-mono text-xs break-all">
                 {f.slice(0, MAX_FILE_CHARS)}
               </li>
             ))}
@@ -87,25 +89,22 @@ export function RunErrorState({
 }) {
   const reset = error.resetAt ? new Date(error.resetAt) : null;
   return (
-    <div
-      role="alert"
-      className="rounded border border-red-700 bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-100"
+    <ErrorState
+      title="Run failed"
+      action={
+        onRetry && isRetryable(error.kind) ? (
+          <button type="button" onClick={onRetry} className={buttonClass("secondary")}>
+            Try again
+          </button>
+        ) : undefined
+      }
     >
       <p>{errorMessage(error.kind)}</p>
       {reset && !Number.isNaN(reset.getTime()) && (
-        <p className="mt-1 text-xs">
+        <p className="mt-1 font-mono text-xs">
           Resets at {reset.toISOString().replace("T", " ").slice(0, 16)} UTC.
         </p>
       )}
-      {onRetry && isRetryable(error.kind) && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-2 rounded border border-red-700 px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          Try again
-        </button>
-      )}
-    </div>
+    </ErrorState>
   );
 }
