@@ -24,6 +24,7 @@ export function DataTable<T>({
   captionHidden = true,
   rowProps,
   minWidth,
+  dense = false,
 }: {
   columns: readonly Column<T>[];
   rows: readonly T[];
@@ -32,6 +33,8 @@ export function DataTable<T>({
   captionHidden?: boolean;
   rowProps?: (row: T) => HTMLAttributes<HTMLTableRowElement> & { "data-testid"?: string };
   minWidth?: string;
+  /** Tighter horizontal cell padding (8 px instead of 12 px) for wide tables. */
+  dense?: boolean;
 }) {
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
@@ -48,7 +51,7 @@ export function DataTable<T>({
               <th
                 key={c.key}
                 scope="col"
-                className={`h-8 px-3 text-xs font-medium whitespace-nowrap text-fg-2 ${c.numeric ? "text-right" : ""}`}
+                className={`h-8 ${dense ? "px-2" : "px-3"} text-xs font-medium whitespace-nowrap text-fg-2 ${c.numeric ? "text-right" : ""}`}
               >
                 {c.header}
               </th>
@@ -65,7 +68,7 @@ export function DataTable<T>({
                 className={`h-[34px] border-b border-line last:border-b-0 ${extra.className ?? ""}`}
               >
                 {columns.map((c) => {
-                  const cls = `px-3 py-1.5 ${c.numeric ? "text-right font-mono tabular-nums" : ""} ${c.className ?? ""}`;
+                  const cls = `${dense ? "px-2" : "px-3"} py-1.5 ${c.numeric ? "text-right font-mono tabular-nums" : ""} ${c.className ?? ""}`;
                   return c.rowHeader ? (
                     <th key={c.key} scope="row" className={`${cls} font-normal`}>
                       {c.cell(row)}

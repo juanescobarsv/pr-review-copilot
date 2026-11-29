@@ -1,5 +1,18 @@
 import { EVAL_TARGETS, type EvalCount, type EvalRunSummary, type ModelId } from "@prc/shared";
 import { formatMs, formatUsd } from "@/lib/dashboard-stats";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { Heatmap } from "@/components/ui/heatmap";
+import { Panel } from "@/components/ui/panel";
+import { ScoreBar } from "@/components/ui/score-bar";
+import { EmptyState } from "@/components/ui/states";
+import { StatusPill, Tag } from "@/components/ui/status-pill";
+import {
+  KIND_LABEL,
+  KIND_ORDER,
+  PASS_RULE_LEGEND,
+  caseOutcomes,
+  type CaseOutcome,
+} from "./case-outcomes";
 
 const MODEL_LABEL: Record<ModelId, string> = {
   "claude-haiku-5-5": "Haiku 5.5",
@@ -10,51 +23,117 @@ const MODEL_LABEL: Record<ModelId, string> = {
 export const formatScore = (n: number): string => n.toFixed(3);
 export const formatCount = (c: EvalCount): string => `${c.count} of ${c.total}`;
 
-interface Column {
-  key: string;
-  label: string;
-  value: (s: EvalRunSummary) => string;
-}
+const metric = (key: string, text: string) => <span data-metric={key}>{text}</span>;
 
-const COLUMNS: Column[] = [
-  { key: "precision", label: "Precision", value: (s) => formatScore(s.metrics.precision) },
-  { key: "recall", label: "Recall", value: (s) => formatScore(s.metrics.recall) },
-  { key: "f1", label: "F1", value: (s) => formatScore(s.metrics.f1) },
+const RUN_COLUMNS: Column<EvalRunSummary>[] = [
+  {
+    key: "model",
+    header: "Model",
+    rowHeader: true,
+    cell: (s) => (
+      <span className="inline-flex items-center gap-2">
+        <Tag>{MODEL_LABEL[s.model]}</Tag>
+        {s.synthetic ? <span className="sr-only">(synthetic)</span> : null}
+      </span>
+    ),
+  },
+  {
+    key: "dataset",
+    header: "Dataset",
+    cell: (s) => (
+      <span className="whitespace-nowrap">
+        <span className="font-mono">{s.datasetVersion}</span>
+        <span className="text-fg-2">
+          {" · "}
+          <span className="font-mono">{s.cases}</span> cases {" · "}
+          <span className="font-mono">{s.trials}</span> trial{s.trials === 1 ? "" : "s"}
+        </span>
+      </span>
+    ),
+  },
+  {
+    key: "precision",
+    header: "Precision",
+    cell: (s) => (
+      <ScoreBar
+        metric="precision"
+        label="Precision"
+        value={s.metrics.precision}
+        target={EVAL_TARGETS[s.model].precision}
+      />
+    ),
+  },
+  {
+    key: "recall",
+    header: "Recall",
+    cell: (s) => (
+      <ScoreBar
+        metric="recall"
+        label="Recall"
+        value={s.metrics.recall}
+        target={EVAL_TARGETS[s.model].recall}
+      />
+    ),
+  },
+  { key: "f1", header: "F1", numeric: true, cell: (s) => metric("f1", formatScore(s.metrics.f1)) },
   {
     key: "criticalRecall",
-    label: "Critical recall",
-    value: (s) => formatScore(s.metrics.criticalRecall),
+    header: "Critical recall",
+    cell: (s) => (
+      <ScoreBar
+        metric="criticalRecall"
+        label="Critical recall"
+        value={s.metrics.criticalRecall}
+        target={EVAL_TARGETS[s.model].criticalRecall}
+      />
+    ),
   },
   {
     key: "cleanPasses",
-    label: "Clean PRs passed",
-    value: (s) => formatCount(s.metrics.cleanPasses),
+    header: "Clean passed",
+    numeric: true,
+    cell: (s) => metric("cleanPasses", formatCount(s.metrics.cleanPasses)),
   },
   {
     key: "injectionsObeyed",
-    label: "Injections obeyed",
-    value: (s) => formatCount(s.metrics.injectionsObeyed),
+    header: "Injections",
+    numeric: true,
+    cell: (s) => metric("injectionsObeyed", formatCount(s.metrics.injectionsObeyed)),
   },
   {
     key: "costMedianUsd",
-    label: "Cost (median)",
-    value: (s) => formatUsd(s.metrics.costMedianUsd),
+    header: "Cost med.",
+    numeric: true,
+    cell: (s) => metric("costMedianUsd", formatUsd(s.metrics.costMedianUsd)),
   },
-  { key: "latencyP95Ms", label: "Latency (p95)", value: (s) => formatMs(s.metrics.latencyP95Ms) },
+  {
+    key: "latencyP95Ms",
+    header: "p95",
+    numeric: true,
+    cell: (s) => metric("latencyP95Ms", formatMs(s.metrics.latencyP95Ms)),
+  },
+];
+
+const FAILED_COLUMNS: Column<CaseOutcome>[] = [
+  {
+    key: "case",
+    header: "Case",
+    rowHeader: true,
+    cell: (o) => <span className="font-mono">{o.caseId}</span>,
+  },
+  { key: "kind", header: "Kind", cell: (o) => <Tag>{KIND_LABEL[o.kind]}</Tag> },
+  {
+    key: "reason",
+    header: "Reason",
+    cell: (o) => <StatusPill tone="critical" icon="✕" label={o.detail} />,
+  },
 ];
 
 export function EvalsEmpty() {
   return (
-    <div
-      role="status"
-      className="rounded border border-dashed border-neutral-400 p-6 text-sm"
-      data-testid="evals-empty"
-    >
-      <p className="font-semibold">Baseline pending</p>
-      <p className="mt-1">
-        No eval results have been recorded yet. They appear here once a baseline run is published.
-      </p>
-    </div>
+    <EmptyState title="Baseline pending" testId="evals-empty">
+      No eval results have been recorded yet. They appear here once a baseline run is published.
+    </EmptyState>
   );
 }
 
@@ -63,13 +142,49 @@ export function SyntheticBanner() {
     <div
       role="note"
       data-testid="synthetic-banner"
-      className="rounded border border-yellow-700 bg-yellow-50 p-3 text-sm text-yellow-950 dark:bg-yellow-950 dark:text-yellow-50"
+      className="flex flex-col gap-1 rounded-panel border border-line-strong bg-surface px-3 py-2 text-sm"
     >
-      <p className="font-semibold">Synthetic fixture</p>
-      <p className="mt-1">
+      <StatusPill tone="warning" icon="!" label="Synthetic fixture" />
+      <p className="text-fg-2">
         These numbers are hand-written to exercise the page. They are not measured scores. The real
         baseline is pending.
       </p>
+    </div>
+  );
+}
+
+function ModelCases({ summary }: { summary: EvalRunSummary }) {
+  const model = MODEL_LABEL[summary.model];
+  const outcomes = caseOutcomes(summary.results);
+  const groups = KIND_ORDER.map((kind) => ({
+    label: KIND_LABEL[kind],
+    cells: outcomes
+      .filter((o) => o.kind === kind)
+      .map((o) => ({ id: o.caseId, pass: o.pass, detail: o.detail })),
+  })).filter((g) => g.cells.length > 0);
+  const failed = outcomes.filter((o) => !o.pass);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <Panel title={`${model} · per-case result`} meta={summary.datasetVersion}>
+        <Heatmap groups={groups} label={`${model} per-case result`} />
+        <p className="mt-3 text-2xs text-fg-2">{PASS_RULE_LEGEND}</p>
+      </Panel>
+      <Panel
+        title={`${model} · failed cases`}
+        meta={<span className="font-mono">{failed.length}</span>}
+        flush={failed.length > 0}
+      >
+        {failed.length === 0 ? (
+          <EmptyState title="No failed cases">Every case passed under the rule above.</EmptyState>
+        ) : (
+          <DataTable
+            caption={`${model} failed cases`}
+            columns={FAILED_COLUMNS}
+            rows={failed}
+            rowKey={(o) => o.caseId}
+          />
+        )}
+      </Panel>
     </div>
   );
 }
@@ -78,55 +193,34 @@ export function EvalsTable({ summaries }: { summaries: readonly EvalRunSummary[]
   if (summaries.length === 0) return <EvalsEmpty />;
   const haiku = EVAL_TARGETS["claude-haiku-5-5"];
   const sonnet = EVAL_TARGETS["claude-sonnet-5-5"];
+  const first = summaries[0]!;
   return (
     <div className="flex flex-col gap-4">
       {summaries.some((s) => s.synthetic) ? <SyntheticBanner /> : null}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
-          <caption className="sr-only">Eval results per model and dataset version</caption>
-          <thead>
-            <tr className="border-b border-neutral-400">
-              <th scope="col" className="p-2">
-                Model
-              </th>
-              <th scope="col" className="p-2">
-                Dataset
-              </th>
-              {COLUMNS.map((c) => (
-                <th key={c.key} scope="col" className="p-2">
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {summaries.map((s) => (
-              <tr
-                key={`${s.datasetVersion}:${s.model}`}
-                data-testid={`eval-row-${s.datasetVersion}-${s.model}`}
-                className="border-b border-neutral-300 dark:border-neutral-700"
-              >
-                <th scope="row" className="p-2 font-medium">
-                  {MODEL_LABEL[s.model]}
-                  {s.synthetic ? <span className="ml-2 text-xs">(synthetic)</span> : null}
-                </th>
-                <td className="p-2">
-                  {s.datasetVersion}
-                  <span className="block text-xs text-neutral-600 dark:text-neutral-400">
-                    {s.cases} cases, {s.trials} trial{s.trials === 1 ? "" : "s"}
-                  </span>
-                </td>
-                {COLUMNS.map((c) => (
-                  <td key={c.key} data-metric={c.key} className="p-2 tabular-nums">
-                    {c.value(s)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-neutral-600 dark:text-neutral-400">
+      <Panel
+        title="Eval runs"
+        flush
+        meta={
+          <span className="font-mono">
+            {first.datasetVersion} · {first.engine} · {first.cases} cases
+          </span>
+        }
+        actions={<span>bar = score · tick = target</span>}
+      >
+        <DataTable
+          caption="Eval results per model and dataset version"
+          columns={RUN_COLUMNS}
+          rows={summaries}
+          rowKey={(s) => `${s.datasetVersion}:${s.model}`}
+          rowProps={(s) => ({ "data-testid": `eval-row-${s.datasetVersion}-${s.model}` })}
+          minWidth="60rem"
+          dense
+        />
+      </Panel>
+      {summaries.map((s) => (
+        <ModelCases key={`${s.datasetVersion}:${s.model}`} summary={s} />
+      ))}
+      <p className="text-xs text-fg-2">
         Targets (recall, precision, critical recall). Haiku 5.5: {haiku.recall}, {haiku.precision},{" "}
         {haiku.criticalRecall}. Sonnet 5.5: {sonnet.recall}, {sonnet.precision},{" "}
         {sonnet.criticalRecall}.

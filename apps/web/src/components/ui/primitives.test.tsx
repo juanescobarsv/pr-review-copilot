@@ -156,6 +156,11 @@ describe("ScoreBar", () => {
       left: "calc(55.00000000000001% - 1px)",
     });
   });
+
+  it("exposes the bare number through data-metric", () => {
+    const { container } = render(<ScoreBar value={0.5} label="Recall" metric="recall" />);
+    expect(container.querySelector('[data-metric="recall"]')?.textContent).toBe("0.500");
+  });
 });
 
 describe("ToolCallWaterfall", () => {
