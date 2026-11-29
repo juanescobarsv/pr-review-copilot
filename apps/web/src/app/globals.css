@@ -1,31 +1,104 @@
 @import "tailwindcss";
+/* Precision Console tokens, copied verbatim from the portfolio factory (design/tokens.css). */
+@import "./tokens.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Variant for the theme toggle: [data-theme] on <html> wins; without it, prefers-color-scheme decides. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
   }
 }
 
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+/*
+ * App-level tokens layered on tokens.css. Status TEXT colors are per theme so every label passes
+ * WCAG AA on bg, surface and raised (the shared status fills are for bars and cells next to a label).
+ * Measured with scratch contrast checks: the lowest text pair is text-3 on raised, 4.54:1 (dark).
+ */
+:root,
+[data-theme="dark"] {
+  --good-fg: #3ccb52;
+  --warning-fg: #fbb315;
+  --serious-fg: #f18a59;
+  --critical-fg: #f26b6c;
+  --track: #3a3a42;
+  --series-haiku: #338ced;
+  --series-sonnet: #e76624;
+  --series-cache: #00a888;
+}
+[data-theme="light"] {
+  --good-fg: #087a19;
+  --warning-fg: #8a5a00;
+  --serious-fg: #b4501d;
+  --critical-fg: #c02a2b;
+  --track: #c4c4cc;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --good-fg: #087a19;
+    --warning-fg: #8a5a00;
+    --serious-fg: #b4501d;
+    --critical-fg: #c02a2b;
+    --track: #c4c4cc;
+  }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Tailwind utilities backed by the tokens: bg-surface, border-line, text-fg-2, text-critical-fg, ... */
+@theme inline {
+  --font-sans: var(--font-geist-sans), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-track: var(--track);
+  --color-good-fg: var(--good-fg);
+  --color-warning-fg: var(--warning-fg);
+  --color-serious-fg: var(--serious-fg);
+  --color-critical-fg: var(--critical-fg);
+  --color-series-haiku: var(--series-haiku);
+  --color-series-sonnet: var(--series-sonnet);
+  --color-series-cache: var(--series-cache);
+}
+
+/* Type scale from the design system (13 base): text-2xs 11, text-xs 12, text-sm 13, h2 15, stat 20, budget 28, score 40. */
+@theme {
+  --text-2xs: 11px;
+  --text-2xs--line-height: 1.45;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.45;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.45;
+  --text-h2: 15px;
+  --text-h2--line-height: 1.4;
+  --text-stat: 20px;
+  --text-stat--line-height: 1.2;
+  --text-budget: 28px;
+  --text-budget--line-height: 1.1;
+  --text-score: 40px;
+  --text-score--line-height: 1;
+}
+
+/* Only color and background animate (120 ms linear); tokens.css turns transitions off for reduced motion. */
+a,
+button,
+summary,
+[role="tab"] {
+  transition:
+    color 120ms linear,
+    background-color 120ms linear,
+    border-color 120ms linear;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
 }

@@ -1,31 +1,93 @@
+"use client";
+
+import { Suspense } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Kbd } from "@/components/ui/kbd";
+import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { GoShortcuts } from "@/components/shell/go-shortcuts";
 
 export const NAV_LINKS = [
-  { href: "/", label: "Dashboard" },
-  { href: "/playground", label: "Playground" },
-  { href: "/evals", label: "Evals" },
+  { href: "/", label: "Dashboard", key: "d" },
+  { href: "/playground", label: "Playground", key: "p" },
+  { href: "/evals", label: "Evals", key: "e" },
 ] as const;
 
+export function isActive(href: string, pathname: string | null): boolean {
+  if (pathname === null) return false;
+  if (href === "/") return pathname === "/" || pathname.startsWith("/runs/");
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavList({ pathname }: { pathname: string | null }) {
+  return (
+    <ul className="flex gap-1 md:flex-col">
+      {NAV_LINKS.map((l) => {
+        const on = isActive(l.href, pathname);
+        return (
+          <li key={l.href}>
+            <Link
+              href={l.href}
+              aria-current={on ? "page" : undefined}
+              aria-keyshortcuts={`g ${l.key}`}
+              className={`relative flex min-h-11 items-center justify-between gap-3 rounded-control px-3 text-sm md:min-h-8 md:px-2 ${
+                on
+                  ? "bg-raised font-medium text-fg before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-accent"
+                  : "text-fg-2 hover:bg-raised hover:text-fg"
+              }`}
+            >
+              {l.label}
+              <span className="hidden gap-0.5 md:flex" aria-hidden="true">
+                <Kbd>G</Kbd>
+                <Kbd>{l.key.toUpperCase()}</Kbd>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ActiveNavList() {
+  return <NavList pathname={usePathname()} />;
+}
+
+/**
+ * App chrome: a 208 px sidebar from `md`, a top bar below it. One `Main` navigation either way.
+ * Run detail pages count as Dashboard (that is where their links live). The pathname is request data
+ * on dynamic routes, so the active marker streams in; the fallback is the same list, unmarked.
+ */
 export function Nav() {
   return (
-    <header className="border-b border-neutral-200 dark:border-neutral-800">
-      <nav
-        aria-label="Main"
-        className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-3 text-sm"
-      >
-        <Link href="/" className="font-semibold tracking-tight">
-          PR Review Copilot
+    <header className="border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-[208px] md:flex-col md:border-r md:border-b-0">
+      <div className="flex items-center justify-between gap-2 px-4 py-2 md:px-3 md:pt-4 md:pb-3">
+        <Link
+          href="/"
+          className="flex min-h-11 items-center gap-2 rounded-control px-1 text-sm font-semibold md:min-h-0"
+        >
+          <span
+            aria-hidden="true"
+            className="grid size-5 place-items-center rounded-tag bg-fg font-mono text-2xs font-bold text-bg"
+          >
+            PR
+          </span>
+          Review Copilot
         </Link>
-        <ul className="flex gap-4 text-neutral-600 dark:text-neutral-400">
-          {NAV_LINKS.map((l) => (
-            <li key={l.href}>
-              <Link href={l.href} className="hover:underline">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="md:hidden">
+          <ThemeToggle />
+        </div>
+      </div>
+      <nav aria-label="Main" className="px-2 pb-2 md:flex-1">
+        <Suspense fallback={<NavList pathname={null} />}>
+          <ActiveNavList />
+        </Suspense>
       </nav>
+      <div className="hidden border-t border-line px-3 py-3 md:block">
+        <ThemeToggle />
+        <p className="mt-3 text-2xs text-fg-3">Private demo · not indexed</p>
+      </div>
+      <GoShortcuts links={NAV_LINKS} />
     </header>
   );
 }

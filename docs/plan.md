@@ -546,3 +546,17 @@ Scope fixed by the owner: seven items in priority order, subscription only.
 | T37  | Measured metrics everywhere                          | README, case study and registry agree on tests, coverage, eval score, Lighthouse and p95 latency                                   |
 | T38  | Code sweep                                           | Dead code removed; final code review and security review pass                                                                      |
 | T39  | Demo                                                 | GIF of at most 10 s if the tools allow, otherwise a screenshot sequence                                                            |
+
+## v1.3 (design pass, 2026-11-29)
+
+Scope fixed by the owner: apply the factory design system Precision Console to every screen with no behavior or API changes. See docs/design.md.
+
+| Task | Title                                         | Deps    | Acceptance                                                                                                                                                |
+| ---- | --------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T40  | Tokens, fonts, theme toggle and app shell     | -       | tokens.css copied; Geist self-hosted via next/font; Auto/Light/Dark toggle with no flash; sidebar and mobile top bar; 404 and error pages restyled; tests |
+| T41  | UI primitives                                 | T40     | Panel, DataTable, Stat, StatusPill, RiskMeter, RiskDial, Heatmap, ToolCallWaterfall, Skeleton with component tests                                        |
+| T42  | Dashboard                                     | T41     | Budget, stats, comparison and runs table rebuilt on the primitives; empty, loading and error states designed                                              |
+| T43  | Review and run components                     | T41     | Tool-call waterfall, risk dial, findings, usage, notices, posting panel and diff view restyled; behavior unchanged                                        |
+| T44  | Playground and run detail pages               | T43     | Two-column console layout; skeletons match the loaded layout                                                                                              |
+| T45  | Evals                                         | T41     | Score-vs-target bars, per-case pass/fail heatmap grouped by kind, failed cases list                                                                       |
+| T46  | Verification, screenshots, axe and Lighthouse | T42-T45 | Light and dark, desktop and mobile, on a production build in the cmux browser; axe 0 violations; Lighthouse a11y 100, perf >= 95                          |

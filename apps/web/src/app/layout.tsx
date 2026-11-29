@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/nav";
+import { THEME_INIT_SCRIPT } from "@/components/shell/theme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,10 +26,26 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
+    // suppressHydrationWarning: the theme script may set data-theme before React hydrates.
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full bg-bg text-fg md:grid md:grid-cols-[208px_minmax(0,1fr)]">
+        <a
+          href="#content"
+          className="sr-only rounded-control bg-accent px-3 py-2 text-on-accent focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+        >
+          Skip to content
+        </a>
         <Nav />
-        {children}
+        <div id="content" tabIndex={-1} className="flex min-w-0 flex-col outline-none">
+          {children}
+        </div>
       </body>
     </html>
   );

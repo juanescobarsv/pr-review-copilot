@@ -11,3 +11,5 @@ evals/results/
 apps/web/src/server/samples/
 docs/openapi.json
 docs/badges/
+# Verbatim copy of the factory design tokens; keep byte-identical.
+apps/web/src/app/tokens.css
