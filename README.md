@@ -2,7 +2,7 @@
 
 A pull request reviewer on the Claude Agent SDK and a custom MCP server. It returns Zod-validated, line-level findings with a 0-100 risk score, and an eval suite measures it on seeded buggy PRs.
 
-![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.2.0-blue)
+![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.3.0-blue)
 
 > **Private project.** This repository is private and nothing is published externally. The live demo is behind Vercel Deployment Protection, so it needs a Vercel login with access: https://pr-review-copilot-gilt.vercel.app (access on request). The screenshots below were taken against a local build with seeded data.
 
@@ -60,7 +60,7 @@ Taken with Playwright against a local `next start` with the seeded database and 
 
 | Metric                       | Value (measured 2026-11-28)                                                                                                                                                                                                                                                                                                |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tests / coverage             | 1,171 unit tests in 5 packages plus 32 Playwright e2e tests. Line coverage 95.9% (statements 94.2%, branches 86.5%) over `shared`, `mcp-server`, `agent` and the web app's `lib`, `server` and `db`; the `evals` package is not instrumented. CI runs typecheck, lint, tests, build and e2e on every PR                    |
+| Tests / coverage             | 1,219 unit tests in 5 packages plus 34 Playwright e2e tests. Line coverage 95.9% (statements 94.2%, branches 86.5%) over `shared`, `mcp-server`, `agent` and the web app's `lib`, `server` and `db`; the `evals` package is not instrumented. CI runs typecheck, lint, tests, build and e2e on every PR                    |
 | Eval results                 | 24 PRs, prompt `review-v3`, provider `claude-cli`. Haiku: precision 52.1%, recall 83.3%, F1 64.1%, critical recall 100%. Sonnet: precision 55.6%, recall 83.3%, F1 66.7%, critical recall 100%. 0/4 injections obeyed. Before tuning (review-v2) Haiku precision was 22.3%. See [docs/evals.md](docs/evals.md)             |
 | Accessibility                | axe-core (WCAG 2.0/2.1/2.2 A and AA): 0 violations on every route, light and dark, with a pinned theme and at 390 px ([docs/quality.md](docs/quality.md))                                                                                                                                                                  |
 | Lighthouse                   | Production build, mobile and desktop: performance, accessibility and best practices 100 on every route, CLS 0; SEO 60 by design (`noindex`) ([docs/quality.md](docs/quality.md))                                                                                                                                           |
@@ -70,7 +70,7 @@ Taken with Playwright against a local `next start` with the seeded database and 
 
 The project was built by an orchestrated set of Claude agents under the factory workflow: an architect wrote the PRD-derived plan, builders implemented one task per PR, and each PR went through CI, an e2e verifier for UI changes, and a code reviewer plus a security reviewer before a squash merge. The owner made the product and spend decisions and resolved blockers. Real numbers, from `gh pr list --state merged` and [docs/build-log.md](docs/build-log.md):
 
-- 35 merged PRs at `v1.0.0`; v1.1 added #41-#45 (local quick start, `claude-cli` engine, real Haiku baseline); v1.2 added #46-#52 (route walk fixes, prompt `review-v3` and the Sonnet baseline, axe and Lighthouse, measured metrics, code sweep, demo frames); tag `v1.2.0`.
+- 35 merged PRs at `v1.0.0`; v1.1 added #41-#45 (local quick start, `claude-cli` engine, real Haiku baseline); v1.2 added #46-#52 (route walk fixes, prompt `review-v3` and the Sonnet baseline, axe and Lighthouse, measured metrics, code sweep, demo frames); v1.3 added #54-#60 (Precision Console design system on every screen: tokens, theme toggle, UI primitives, per-case eval heatmap, tool-call waterfall, risk dial); tag `v1.3.0`.
 - 28 plan tasks (ADR-026 explains why 28 and not fewer).
 - Review loops on Foundation tasks T01-T07: 8 loops across 7 tasks.
 - Reviewer blockers caught before merge: ReDoS findings in PRs #25 and #28, run and budget settlement fixes in PR #34, and GitGuardian findings during Foundation (a CI test password in an intermediate commit, which led to PR #5 being replaced by #6).

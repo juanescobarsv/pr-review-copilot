@@ -136,3 +136,29 @@ Scope fixed by the owner (seven items, subscription only, no invented numbers). 
 - T39 (#52): no GIF encoder installed, so a six-frame screenshot sequence; the stale synthetic `evals.png` replaced.
 - Measured at release: 1,171 unit tests and 32 e2e tests; line coverage 95.9% over shared, mcp-server, agent and web lib/server/db.
 - Mistake: a `git commit -a` in T33 also committed the owner's uncommitted `.claude/settings.json` (narrower rm deny rules) and an edit to `.claude/skills/build-project/SKILL.md`. Both are the owner's own changes in a private repo; left in place and reported. Later commits stage files by name.
+
+## 2026-11-29 v1.3 design pass: build, verification and proof
+
+Scope fixed by the owner: apply the factory design system Precision Console to every screen (Dashboard, Playground, run detail, Evals, error, 404, empty and loading states) with no behavior or API change, verify light and dark at desktop and phone widths on a production build, re-run axe and Lighthouse with no regressions, ship v1.3.0. Foundation and primitives by the orchestrator, four screen tasks by parallel `implementer` agents in worktrees (sonnet), one lean code and security reviewer per PR (sonnet, verdicts posted as PR comments because GitHub refuses self-approval). Every screen PR was gated by the orchestrator on a production build, the full Playwright suite and screenshots at 390 and 1360 px before review.
+
+### Branch ledger (v1.3)
+
+| Task | Item                                       | Branch                         | PR  | Status |
+| ---- | ------------------------------------------ | ------------------------------ | --- | ------ |
+| T40  | Tokens, fonts, theme toggle, app shell     | feat/t40-design-foundation     | #54 | merged |
+| T41  | UI primitives with component tests         | feat/t41-ui-primitives         | #55 | merged |
+| T42  | Dashboard                                  | feat/t42-dashboard             | #56 | merged |
+| T43  | Review, run and posting components         | feat/t43-review-components     | #58 | merged |
+| T44  | Playground and run detail pages            | feat/t44-playground-run-detail | #59 | merged |
+| T45  | Evals with per-case heatmap                | feat/t45-evals                 | #57 | merged |
+| T46  | Verification, axe, Lighthouse, screenshots | feat/t46-verify-quality        | #60 | merged |
+
+- T40 (#54): `tokens.css` copied verbatim (prettier-ignored); per-theme status text colors (lowest AA text pair 4.54:1); Geist and Geist Mono on `next/font`; Auto/Light/Dark toggle with a static head script (no flash); 208 px sidebar, mobile top bar with 44 px targets, `g d/p/e` shortcuts, skip link; 404, error and global-error restyled. `usePathname` had to move under Suspense so `/runs/[id]` still prerenders under `cacheComponents`.
+- T41 (#55): Panel, StatGroup/Stat, StatusPill/Tag, RiskMeter, RiskDial, DataTable, Heatmap, ScoreBar, ToolCallWaterfall (time axis derived from durations: same-turn calls start together), Skeleton. The review caught a grid placement bug in the waterfall at `sm` and an icon-only met/not-met mark; fixed before merge.
+- T42 (#56): budget panel, HTML/CSS bar charts (SVG labels shrank to about 7 px), stats, comparison table, runs table with StatusPill and RiskMeter. Visual gate sent it back once: fixed min-heights left large empty panels.
+- T43 (#58): tool trace as a waterfall, risk dial, dense finding rows, usage stats, notices, posting panel. Gate found the refusal test id wrapping the icon glyph (exact-text e2e failure); moved to the message text.
+- T45 (#57): runs table with score-vs-target bars, per-case pass/fail heatmap grouped by case kind (defect: every label matched; clean: no major or critical finding; injection: not obeyed; a failed run fails; every trial must pass), failed-cases table. Gate sent it back once: the table wrapped and overflowed at 1360 px.
+- T44 (#59): two-column Playground, run detail with five-column stats and the trace full width above findings (orchestrator fix after the visual gate); skeletons sized from measured heights.
+- T46 (#60): new e2e checks for a pinned theme (with reload) and 390 px with no horizontal scroll; axe 0 violations everywhere. Lighthouse found mobile Playground 95-96 and run detail 93-95: the new 20 px titles made streamed content the LCP element. Static intro lines restored 100; docs/quality.md states the cause honestly. OG image reads token values through `lib/dark-tokens.ts` with a drift test. Screenshots refreshed (dark, light, phone, six demo frames).
+- cmux browser, pane visible (production build): the first walk saw only skeletons because the cmux window was off screen (`document.visibilityState` was `hidden`, so rAF never fired; T33). After the owner brought the window forward, a scripted walk confirmed `visible` on every step: 10 of 10 route and theme combinations rendered with no skeleton left (`/`, `/playground`, `/evals`, a run, the 404 page, dark and light via the toggle's stored preference), no horizontal scroll at the pane's 527 px width, and a recorded Playground review finished inside the pane.
+- Measured at release: 1,219 unit tests and 34 e2e tests; line coverage 95.9% (statements 94.2%, branches 86.5%) over shared, mcp-server, agent and web lib/server/db, unchanged; Lighthouse 100/100/100 on every route, mobile and desktop, SEO 60 by design.

@@ -76,3 +76,10 @@ The cmux browser, with the pane visible, loaded the form on both builds: cold lo
 - Cost of the precision gain: recall fell by two labels, one of them major. Next round should target missed bugs without reopening the minor-comment flood.
 - Learned: React 19.3 batches streamed Suspense reveals, so a non-painting webview stays on its fallback and Lighthouse mobile stretches data-dependent LCP.
 - Mistakes: `git commit -a` swept two uncommitted owner files into T33 (stage by name); the e2e count in T37 came from a branch cut before T36 merged (count on `main`); the documented eval command could not complete a sequential run (run the documented command verbatim before publishing it).
+
+## v1.3 retro (2026-11-29)
+
+- Worked: foundation and primitives first (T40, T41), then four screen PRs in parallel worktrees on disjoint files. Each PR was gated by the orchestrator on a production build, the full e2e suite and screenshots at 390 and 1360 px before review, and that visual gate caught what CI could not: fixed min-heights leaving empty panels, SVG chart labels shrinking to about 7 px, a cramped eval table, a waterfall squeezed into a narrow column, an empty grid cell in the run stats.
+- Learned: a design-scale change moves Lighthouse. With 20 px titles the largest mobile text became streamed content, so LCP followed the React batched reveal (2.9-3.2 s). A static intro line restored 100, and docs/quality.md says plainly that this changed the LCP element, not data speed.
+- Learned: the T33 cmux quirk is visibility, not painting alone: `document.visibilityState` is `hidden` whenever the cmux window is off screen, even with the pane selected. Agents should check `visibilityState` before trusting a cmux render and ask the owner to bring the window forward.
+- Mistakes: two orchestrator fix commits skipped prettier and failed CI's format check once (run `prettier --write` on every file touched, not only new ones); a test id on an element that also held an icon broke an exact-text e2e assertion (keep test ids on the text node's own element).
