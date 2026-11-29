@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { cacheReadShare, ModelId, type BudgetStatus, type RunSummary } from "@prc/shared";
 import {
@@ -9,6 +10,13 @@ import {
   type GroupStats,
   type RunKind,
 } from "@/lib/dashboard-stats";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { Panel } from "@/components/ui/panel";
+import { RiskMeter } from "@/components/ui/risk-meter";
+import { Skeleton as UiSkeleton } from "@/components/ui/skeleton";
+import { Stat, StatGroup } from "@/components/ui/stat";
+import { StatusPill, Tag, type Tone } from "@/components/ui/status-pill";
+import { buttonClass, EmptyState, ErrorState } from "@/components/ui/states";
 import { BarChart, type BarDatum } from "./bar-chart";
 
 const MODEL_LABEL: Record<ModelId, string> = {
@@ -19,50 +27,39 @@ const MODELS = ModelId.options;
 const SERIES = { "claude-haiku-5-5": "haiku", "claude-sonnet-5-5": "sonnet" } as const;
 
 const SOURCE_LABEL = { seed: "Seed data", recorded: "Recorded", live: "Live" } as const;
-const SOURCE_CLS = {
-  seed: "border-violet-700 text-violet-900 dark:text-violet-200",
-  recorded: "border-slate-500 text-slate-800 dark:text-slate-200",
-  live: "border-emerald-700 text-emerald-900 dark:text-emerald-200",
-} as const;
-const STATUS_LABEL: Record<string, string> = {
-  running: "Running",
-  succeeded: "Succeeded",
-  failed: "Failed",
-  capped: "Capped",
-  timed_out: "Timed out",
-  invalid_output: "Invalid output",
-  cancelled: "Cancelled",
+const STATUS: Record<string, { tone: Tone; icon: string; label: string }> = {
+  running: { tone: "accent", icon: "…", label: "Running" },
+  succeeded: { tone: "good", icon: "✓", label: "Succeeded" },
+  failed: { tone: "critical", icon: "✕", label: "Failed" },
+  capped: { tone: "warning", icon: "⏱", label: "Capped" },
+  timed_out: { tone: "warning", icon: "⏱", label: "Timed out" },
+  invalid_output: { tone: "serious", icon: "!", label: "Invalid output" },
+  cancelled: { tone: "neutral", icon: "–", label: "Cancelled" },
 };
 const KIND_NOTE: Partial<Record<RunKind, string>> = {
   refused: "No model call",
   orphaned: "Orphaned",
 };
 
-export function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
-      <dt className="text-xs tracking-wide text-neutral-600 uppercase dark:text-neutral-400">
-        {label}
-      </dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-      {note ? <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{note}</p> : null}
-    </div>
-  );
-}
-
 export function BudgetTile({ budget }: { budget: BudgetStatus }) {
   const used = budget.spentUsd + budget.reservedUsd;
   const pct = budget.dailyBudgetUsd > 0 ? Math.min(100, (used / budget.dailyBudgetUsd) * 100) : 0;
+  const rows: [string, ReactNode][] = [
+    [
+      "Remaining",
+      <span key="r" data-testid="budget-remaining">
+        {formatUsd(budget.remainingUsd)}
+      </span>,
+    ],
+    ["Runs used", `${budget.runs} / ${budget.runLimit}`],
+    ["Reserved (in flight)", formatUsd(budget.reservedUsd)],
+    ["Resets", `${budget.resetAt.slice(0, 16).replace("T", " ")} UTC`],
+  ];
   return (
-    <section
-      aria-labelledby="budget-h"
-      className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700"
-    >
-      <h2 id="budget-h" className="text-sm font-medium">
-        Today&apos;s budget (UTC)
-      </h2>
-      <p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="budget-remaining">
-        {formatUsd(budget.remainingUsd)} left
+    <Panel title="Daily budget" meta="UTC" className="lg:col-span-2" testId="budget-panel">
+      <p className="font-mono text-budget font-medium tabular-nums text-fg">
+        {formatUsd(budget.spentUsd)}{" "}
+        <span className="text-sm text-fg-2">/ {formatUsd(budget.dailyBudgetUsd)} cap</span>
       </p>
       <div
         role="progressbar"
@@ -70,16 +67,19 @@ export function BudgetTile({ budget }: { budget: BudgetStatus }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(pct)}
-        className="mt-2 h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800"
+        className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-track"
       >
-        <div className="h-full bg-blue-700 dark:bg-blue-400" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
-        {formatUsd(budget.spentUsd)} spent and {formatUsd(budget.reservedUsd)} reserved of{" "}
-        {formatUsd(budget.dailyBudgetUsd)}. {budget.runs} of {budget.runLimit} runs used. Resets at{" "}
-        {budget.resetAt.slice(0, 16).replace("T", " ")} UTC.
-      </p>
-    </section>
+      <dl className="mt-3 flex flex-col gap-1.5 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex items-baseline justify-between gap-3">
+            <dt className="text-fg-2">{k}</dt>
+            <dd className="font-mono tabular-nums text-fg">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
   );
 }
 
@@ -89,16 +89,17 @@ function ModelFilter({ active }: { active: ModelId | null }) {
     ...MODELS.map((m) => ({ href: `/?model=${m}`, label: MODEL_LABEL[m], on: active === m })),
   ];
   return (
-    <nav aria-label="Filter by model" className="flex flex-wrap gap-2 text-sm">
+    <nav
+      aria-label="Filter by model"
+      className="flex flex-wrap gap-px overflow-hidden rounded-control border border-line bg-line text-xs"
+    >
       {items.map((i) => (
         <Link
           key={i.href}
           href={i.href}
           aria-current={i.on ? "true" : undefined}
-          className={`rounded border px-3 py-1 ${
-            i.on
-              ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-              : "border-neutral-400 hover:underline"
+          className={`inline-flex min-h-11 items-center px-3 md:min-h-7 ${
+            i.on ? "bg-raised font-medium text-fg" : "bg-surface text-fg-2 hover:text-fg"
           }`}
         >
           {i.label}
@@ -108,84 +109,55 @@ function ModelFilter({ active }: { active: ModelId | null }) {
   );
 }
 
-const HEAD = "border-b border-neutral-400 text-xs uppercase tracking-wide";
+const tokensOf = (r: RunSummary): number =>
+  r.usage.inputTokens + r.usage.outputTokens + r.usage.cacheReadTokens + r.usage.cacheWriteTokens;
 
-function RunsTable({ runs, now }: { runs: RunSummary[]; now: number }) {
-  if (runs.length === 0) {
-    return (
-      <p className="rounded border border-dashed border-neutral-400 p-6 text-sm">
-        No runs match this filter yet. Start one in the{" "}
-        <Link href="/playground" className="underline">
-          playground
+function runColumns(now: number): Column<RunSummary>[] {
+  return [
+    {
+      key: "run",
+      header: "Run",
+      cell: (r) => (
+        <Link
+          href={`/runs/${r.id}`}
+          className="font-mono whitespace-nowrap text-fg underline underline-offset-2"
+        >
+          {r.owner}/{r.repo}#{r.prNumber}
         </Link>
-        .
-      </p>
-    );
-  }
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[820px] border-collapse text-left text-sm">
-        <caption className="sr-only">Review runs, newest first</caption>
-        <thead>
-          <tr className={HEAD}>
-            {["Run", "Model", "Source", "Status", "Risk", "Tokens", "Cache", "Cost", "Latency"].map(
-              (h) => (
-                <th key={h} scope="col" className="px-2 py-2 font-medium">
-                  {h}
-                </th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((r) => {
-            const note = KIND_NOTE[classifyRun(r, now)];
-            const tokens =
-              r.usage.inputTokens +
-              r.usage.outputTokens +
-              r.usage.cacheReadTokens +
-              r.usage.cacheWriteTokens;
-            return (
-              <tr
-                key={r.id}
-                data-testid="run-row"
-                className="border-b border-neutral-200 dark:border-neutral-800"
-              >
-                <td className="px-2 py-2">
-                  <Link href={`/runs/${r.id}`} className="underline">
-                    {r.owner}/{r.repo}#{r.prNumber}
-                  </Link>
-                </td>
-                <td className="px-2 py-2">{MODEL_LABEL[r.model]}</td>
-                <td className="px-2 py-2">
-                  <span
-                    className={`rounded border px-1.5 py-0.5 text-xs font-medium ${SOURCE_CLS[r.source]}`}
-                  >
-                    {SOURCE_LABEL[r.source]}
-                  </span>
-                </td>
-                <td className="px-2 py-2">
-                  {STATUS_LABEL[r.status] ?? r.status}
-                  {note ? (
-                    <span className="block text-xs text-neutral-600 dark:text-neutral-400">
-                      {note}
-                    </span>
-                  ) : null}
-                </td>
-                <td className="px-2 py-2 tabular-nums">{r.riskScore ?? "n/a"}</td>
-                <td className="px-2 py-2 tabular-nums">{tokens.toLocaleString("en-US")}</td>
-                <td className="px-2 py-2 tabular-nums">
-                  {tokens === 0 ? "n/a" : formatPercent(cacheReadShare(r.usage))}
-                </td>
-                <td className="px-2 py-2 tabular-nums">{formatUsd(r.costUsd)}</td>
-                <td className="px-2 py-2 tabular-nums">{formatMs(r.latencyMs)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+      ),
+    },
+    { key: "model", header: "Model", cell: (r) => <Tag>{MODEL_LABEL[r.model]}</Tag> },
+    { key: "source", header: "Source", cell: (r) => <Tag>{SOURCE_LABEL[r.source]}</Tag> },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => {
+        const st = STATUS[r.status] ?? { tone: "neutral" as const, icon: "•", label: r.status };
+        const note = KIND_NOTE[classifyRun(r, now)];
+        return (
+          <span className="flex flex-col">
+            <StatusPill tone={st.tone} icon={st.icon} label={st.label} />
+            {note ? <span className="text-2xs text-fg-3">{note}</span> : null}
+          </span>
+        );
+      },
+    },
+    { key: "risk", header: "Risk", cell: (r) => <RiskMeter score={r.riskScore} /> },
+    {
+      key: "tokens",
+      header: "Tokens",
+      numeric: true,
+      cell: (r) => tokensOf(r).toLocaleString("en-US"),
+    },
+    {
+      key: "cache",
+      header: "Cache",
+      numeric: true,
+      cell: (r) => (tokensOf(r) === 0 ? "n/a" : formatPercent(cacheReadShare(r.usage))),
+    },
+    { key: "cost", header: "Cost", numeric: true, cell: (r) => formatUsd(r.costUsd) },
+    { key: "latency", header: "Latency", numeric: true, cell: (r) => formatMs(r.latencyMs) },
+  ];
 }
 
 function chartData(
@@ -202,26 +174,16 @@ function chartData(
   });
 }
 
-export function Comparison({ runs, now }: { runs: RunSummary[]; now: number }) {
+/** The two bar charts, in the "Latency and cost" panel next to the budget. */
+export function LatencyCostPanel({ runs, now }: { runs: RunSummary[]; now: number }) {
   const s = dashboardStats(runs, now);
-  const ex = s.excluded;
   return (
-    <section aria-labelledby="stats-h" className="flex flex-col gap-4">
-      <h2 id="stats-h" className="text-lg font-semibold">
-        Latency and cost
-      </h2>
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Latency p50" value={formatMs(s.overall.latencyP50Ms)} />
-        <Tile label="Latency p95" value={formatMs(s.overall.latencyP95Ms)} />
-        <Tile label="Cost per review (median)" value={formatUsd(s.overall.costMedianUsd)} />
-        <Tile label="Cache-read share" value={formatPercent(s.overall.cacheShare)} />
-      </dl>
-      <p className="text-xs text-neutral-600 dark:text-neutral-400">
-        Based on {s.overall.runs} finished runs that called the model (seed data included, labelled
-        in the table). Left out: {ex.recorded} recorded, {ex.noModelCall} refused or failed before a
-        model call (for example budget exceeded), {ex.unfinished} running, orphaned or cancelled.
-      </p>
-      <div className="grid gap-6 md:grid-cols-2">
+    <Panel
+      title="Latency and cost"
+      meta={`${s.overall.runs} finished runs`}
+      className="lg:col-span-3"
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
         <BarChart
           title="Latency by model"
           data={chartData(s.byModel, (g) => [g.latencyP50Ms, g.latencyP95Ms], formatMs)}
@@ -231,49 +193,51 @@ export function Comparison({ runs, now }: { runs: RunSummary[]; now: number }) {
           data={chartData(s.byModel, (g) => [g.costMedianUsd, g.costP95Usd], formatUsd)}
         />
       </div>
-      <table className="w-full text-left text-sm">
-        <caption className="mb-1 text-left text-sm font-medium">Haiku versus Sonnet</caption>
-        <thead>
-          <tr className={HEAD}>
-            {[
-              "Model",
-              "Runs",
-              "Latency p50",
-              "Latency p95",
-              "Cost median",
-              "Cost p95",
-              "Cache",
-            ].map((h) => (
-              <th key={h} scope="col" className="px-2 py-2 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {MODELS.map((m) => {
-            const g = s.byModel[m];
-            return (
-              <tr key={m} className="border-b border-neutral-200 dark:border-neutral-800">
-                <th scope="row" className="px-2 py-2 font-medium">
-                  {MODEL_LABEL[m]}
-                </th>
-                <td className="px-2 py-2 tabular-nums">{g.runs}</td>
-                <td className="px-2 py-2 tabular-nums">{formatMs(g.latencyP50Ms)}</td>
-                <td className="px-2 py-2 tabular-nums">{formatMs(g.latencyP95Ms)}</td>
-                <td className="px-2 py-2 tabular-nums">{formatUsd(g.costMedianUsd)}</td>
-                <td className="px-2 py-2 tabular-nums">{formatUsd(g.costP95Usd)}</td>
-                <td className="px-2 py-2 tabular-nums">{formatPercent(g.cacheShare)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
+    </Panel>
   );
 }
 
-/** Runs section: filter links plus table. `filter` narrows the table only, never the statistics. */
+type CompareRow = [ModelId, GroupStats];
+const COMPARE_COLUMNS: Column<CompareRow>[] = [
+  { key: "model", header: "Model", rowHeader: true, cell: ([m]) => MODEL_LABEL[m] },
+  { key: "runs", header: "Runs", numeric: true, cell: ([, g]) => String(g.runs) },
+  { key: "p50", header: "Latency p50", numeric: true, cell: ([, g]) => formatMs(g.latencyP50Ms) },
+  { key: "p95", header: "Latency p95", numeric: true, cell: ([, g]) => formatMs(g.latencyP95Ms) },
+  { key: "cm", header: "Cost median", numeric: true, cell: ([, g]) => formatUsd(g.costMedianUsd) },
+  { key: "c95", header: "Cost p95", numeric: true, cell: ([, g]) => formatUsd(g.costP95Usd) },
+  { key: "cache", header: "Cache", numeric: true, cell: ([, g]) => formatPercent(g.cacheShare) },
+];
+
+export function Comparison({ runs, now }: { runs: RunSummary[]; now: number }) {
+  const s = dashboardStats(runs, now);
+  const ex = s.excluded;
+  return (
+    <div className="flex flex-col gap-4">
+      <StatGroup label="Latency and cost statistics">
+        <Stat label="Latency p50" value={formatMs(s.overall.latencyP50Ms)} />
+        <Stat label="Latency p95" value={formatMs(s.overall.latencyP95Ms)} />
+        <Stat label="Cost per review (median)" value={formatUsd(s.overall.costMedianUsd)} />
+        <Stat label="Cache-read share" value={formatPercent(s.overall.cacheShare)} />
+      </StatGroup>
+      <p className="text-xs text-fg-2">
+        Based on {s.overall.runs} finished runs that called the model (seed data included, labelled
+        in the table). Left out: {ex.recorded} recorded, {ex.noModelCall} refused or failed before a
+        model call (for example budget exceeded), {ex.unfinished} running, orphaned or cancelled.
+      </p>
+      <Panel title="Haiku versus Sonnet" flush>
+        <DataTable
+          caption="Haiku versus Sonnet"
+          columns={COMPARE_COLUMNS}
+          rows={MODELS.map((m): CompareRow => [m, s.byModel[m]])}
+          rowKey={([m]) => m}
+          minWidth="560px"
+        />
+      </Panel>
+    </div>
+  );
+}
+
+/** Runs panel: filter links plus table. `filter` narrows the table only, never the statistics. */
 export function RunsSection({
   runs,
   filter,
@@ -285,30 +249,58 @@ export function RunsSection({
 }) {
   const shown = filter ? runs.filter((r) => r.model === filter) : runs;
   return (
-    <section aria-labelledby="runs-h" className="flex flex-col gap-3">
-      <h2 id="runs-h" className="text-lg font-semibold">
-        Runs
-      </h2>
-      <ModelFilter active={filter} />
-      <RunsTable runs={shown} now={now} />
-    </section>
+    <Panel
+      title="Recent runs"
+      meta={`${shown.length} of ${runs.length}`}
+      actions={<ModelFilter active={filter} />}
+      flush
+    >
+      {shown.length === 0 ? (
+        <div className="p-3">
+          <EmptyState
+            title="No runs match this filter yet"
+            action={
+              <Link href="/playground" className={buttonClass("secondary")}>
+                Open the playground
+              </Link>
+            }
+          >
+            Start one in the playground.
+          </EmptyState>
+        </div>
+      ) : (
+        <DataTable
+          caption="Review runs, newest first"
+          columns={runColumns(now)}
+          rows={shown}
+          rowKey={(r) => r.id}
+          rowProps={() => ({ "data-testid": "run-row" })}
+          minWidth="900px"
+        />
+      )}
+    </Panel>
+  );
+}
+
+export function NoRuns() {
+  return (
+    <EmptyState
+      title="No runs yet"
+      action={
+        <Link href="/playground" className={buttonClass("primary")}>
+          Open the playground
+        </Link>
+      }
+    >
+      Review a pull request in the playground and it will show up here.
+    </EmptyState>
   );
 }
 
 export function SectionError({ what }: { what: string }) {
-  return (
-    <p role="alert" className="rounded border border-red-700 p-4 text-sm">
-      {what} could not be loaded. Try again in a moment.
-    </p>
-  );
+  return <ErrorState title={`${what} could not be loaded.`}>Try again in a moment.</ErrorState>;
 }
 
 export function Skeleton({ label, height = "h-32" }: { label: string; height?: string }) {
-  return (
-    <div
-      role="status"
-      aria-label={label}
-      className={`${height} animate-pulse rounded-lg bg-neutral-200 dark:bg-neutral-800`}
-    />
-  );
+  return <UiSkeleton label={label} className={height} />;
 }

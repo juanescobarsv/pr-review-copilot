@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("home page renders the app shell", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/PR Review Copilot/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Dashboard/);
 
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav).toBeVisible();

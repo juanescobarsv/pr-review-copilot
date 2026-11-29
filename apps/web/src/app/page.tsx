@@ -3,10 +3,13 @@ import { ModelId, type BudgetStatus, type RunSummary } from "@prc/shared";
 import {
   BudgetTile,
   Comparison,
+  LatencyCostPanel,
+  NoRuns,
   RunsSection,
   SectionError,
   Skeleton,
 } from "@/components/dashboard/dashboard";
+import { PageBody, PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { listRuns } from "@/server/run/store";
@@ -36,10 +39,16 @@ async function Budget() {
   return budget ? <BudgetTile budget={budget} /> : <SectionError what="The budget status" />;
 }
 
-async function Stats() {
+async function Charts() {
   const loaded = await loadRuns();
   if (!loaded) return <SectionError what="The statistics" />;
   if (loaded.runs.length === 0) return null;
+  return <LatencyCostPanel runs={loaded.runs} now={loaded.now} />;
+}
+
+async function Stats() {
+  const loaded = await loadRuns();
+  if (!loaded || loaded.runs.length === 0) return null;
   return <Comparison runs={loaded.runs} now={loaded.now} />;
 }
 
@@ -48,13 +57,7 @@ async function Runs({ searchParams }: { searchParams: PageProps<"/">["searchPara
   const parsed = ModelId.safeParse(Array.isArray(raw) ? raw[0] : raw);
   const loaded = await loadRuns();
   if (!loaded) return <SectionError what="The runs" />;
-  if (loaded.runs.length === 0) {
-    return (
-      <p className="rounded border border-dashed border-neutral-400 p-6 text-sm">
-        No runs yet. Review a pull request in the playground and it will show up here.
-      </p>
-    );
-  }
+  if (loaded.runs.length === 0) return <NoRuns />;
   return (
     <RunsSection runs={loaded.runs} filter={parsed.success ? parsed.data : null} now={loaded.now} />
   );
@@ -62,23 +65,39 @@ async function Runs({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
 export default function Home(props: PageProps<"/">) {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-8">
-      <header>
-        <h1 className="text-4xl font-semibold tracking-tight">PR Review Copilot</h1>
-        <p className="mt-2 text-lg text-neutral-600 dark:text-neutral-400">
-          A Claude Agent SDK reviewer that reads pull requests through a custom MCP server and posts
-          structured, line-level findings with a risk score.
-        </p>
-      </header>
-      <Suspense fallback={<Skeleton label="Loading budget" height="h-28" />}>
-        <Budget />
-      </Suspense>
-      <Suspense fallback={<Skeleton label="Loading statistics" height="h-64" />}>
+    <PageBody>
+      <PageHeader title="Dashboard" meta="UTC · newest 100 runs" />
+      <p className="max-w-3xl text-xs text-fg-2">
+        PR Review Copilot: a Claude Agent SDK reviewer that reads pull requests through a custom MCP
+        server and posts structured, line-level findings with a risk score.
+      </p>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Suspense fallback={<Skeleton label="Loading budget" height="h-[216px] lg:col-span-2" />}>
+          <Budget />
+        </Suspense>
+        <Suspense
+          fallback={
+            <Skeleton
+              label="Loading charts"
+              height="h-[308px] sm:h-[175px] lg:col-span-3 lg:h-[216px]"
+            />
+          }
+        >
+          <Charts />
+        </Suspense>
+      </div>
+      <Suspense
+        fallback={
+          <Skeleton label="Loading statistics" height="h-[374px] md:h-[356px] lg:h-[273px]" />
+        }
+      >
         <Stats />
       </Suspense>
-      <Suspense fallback={<Skeleton label="Loading runs" height="h-64" />}>
+      <Suspense
+        fallback={<Skeleton label="Loading runs" height="h-[724px] md:h-[685px] xl:h-[498px]" />}
+      >
         <Runs searchParams={props.searchParams} />
       </Suspense>
-    </main>
+    </PageBody>
   );
 }
