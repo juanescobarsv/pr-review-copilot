@@ -2,7 +2,6 @@
 slug: pr-review-copilot
 title: PR Review Copilot
 repo_layout: monorepo
-target_roles: [AI Engineer, Agentic AI Engineer]
 showcases: [agent-sdk, mcp-server, structured-output, evals, observability, cost-control]
 status: ready
 ---
@@ -16,7 +15,7 @@ A GitHub-integrated review agent on the Claude Agent SDK: a custom MCP server fe
 - **Who hurts:** small teams (2-10 engineers) where PRs queue behind one senior reviewer, whose first pass goes to mechanical defects (missing `await`, unvalidated input, missing tests) instead of design.
 - **How much:** no outside statistics are claimed. The hypothesis is tested by this project's own numbers: a first pass that finds >= 60% of seeded defects in under 60 s for <= $0.05 is cheap next to reviewer time. Review bots fail on noise and unknown quality, so the eval suite is a product feature.
 - **Why now:** the Agent SDK and MCP make a repo-aware agent a small TypeScript codebase. The 2026-11-27 market scan (evidence quality MIXED) ranks agents and tool calling #1, evals #2, LLM integration with structured output #4, MCP and agent SDKs #5, TypeScript full-stack with streaming UI #6, observability and guardrails #9. This project is the portfolio's coverage for those. RAG (#3) is left to another project.
-- **Readers:** senior engineers and technical recruiters the owner explicitly grants access to. Nothing is public.
+- **Readers:** engineers and reviewers the owner explicitly grants access to. Nothing is public.
 
 ## Users & primary flows (3 max; each becomes an e2e test)
 

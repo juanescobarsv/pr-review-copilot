@@ -1,4 +1,6 @@
-# Demo script (GIF storyboard)
+# Demo script (GIF and 60-second walkthrough storyboard)
+
+v1.3.1 (2026-11-30): `pnpm demo` serves the seeded production build in replay mode; `pnpm demo:media` (`scripts/capture-demo.mjs`) records `docs/demo.gif` (6 frames, 9 s, 800 px wide) and the scripted `docs/walkthrough.webm` (about 60 s, 1280x800, dark theme) from it. The walkthrough follows the steps below with holds of 9, 8, 12, 14, 9 and 8 s.
 
 v1.2 (2026-11-28): no GIF encoder is installed (no ffmpeg, ImageMagick or Pillow), so this storyboard was captured as a six-frame screenshot sequence in `docs/screenshots/demo/` (Playwright, 1280x800, light, `next start`, fresh seeded database, replay engine). A GIF of at most 10 s can be cut from the same steps once an encoder is available. Record against a local `next start` with the seeded database and `REVIEW_ENGINE=replay` (or a funded key for a live take). Keep it under 30 seconds, 1280x800.
 

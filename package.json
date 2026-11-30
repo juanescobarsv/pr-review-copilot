@@ -1,5 +1,29 @@
 {
   "name": "pr-review-copilot",
+  "version": "1.3.1",
+  "description": "Pull request review agent on the Claude Agent SDK and a custom Model Context Protocol (MCP) server: Zod-validated structured findings with a risk score, measured by an LLM evaluation suite on seeded PRs.",
+  "keywords": [
+    "claude-agent-sdk",
+    "model-context-protocol",
+    "mcp",
+    "tool-use",
+    "structured-outputs",
+    "llm-evaluation",
+    "code-review",
+    "nextjs",
+    "typescript",
+    "zod",
+    "playwright",
+    "opentelemetry",
+    "postgres",
+    "drizzle"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanescobarSV/pr-review-copilot.git"
+  },
+  "author": "Juan Escobar (https://github.com/juanescobarSV)",
+  "license": "MIT",
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "engines": {
@@ -15,9 +39,14 @@
     "evals": "pnpm --filter @prc/evals evals",
     "evals:gate": "pnpm --filter @prc/evals evals:gate",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "demo": "node scripts/demo.mjs",
+    "demo:media": "node scripts/capture-demo.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0",
     "prettier": "^3.10.1",
     "turbo": "^2.11.13",
     "typescript": "5.9.3"

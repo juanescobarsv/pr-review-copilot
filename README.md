@@ -1,12 +1,27 @@
-# PR Review Copilot
+# PR Review Copilot: a pull request reviewer with measured quality
 
-A pull request reviewer on the Claude Agent SDK and a custom MCP server. It returns Zod-validated, line-level findings with a 0-100 risk score, and an eval suite measures it on seeded buggy PRs.
+![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.3.1-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.3.0-blue)
+> **Private project.** This repository is private and nothing is published externally. The live demo is behind Vercel Deployment Protection (https://pr-review-copilot-gilt.vercel.app, access on request). The GIF, screenshots and walkthrough below show it.
 
-> **Private project.** This repository is private and nothing is published externally. The live demo is behind Vercel Deployment Protection, so it needs a Vercel login with access: https://pr-review-copilot-gilt.vercel.app (access on request). The screenshots below were taken against a local build with seeded data.
+![Demo: the coupon sample is reviewed in replay mode; the tool-call trace, a critical SQL-injection finding with risk score 82, the persisted run detail and the evals baselines.](docs/demo.gif)
 
-![Dashboard](docs/screenshots/dashboard.png)
+Static fallback: [findings screenshot](docs/screenshots/demo-fallback.png). 60-second walkthrough (Playwright video): [docs/walkthrough.webm](docs/walkthrough.webm).
+
+## At a glance
+
+- **What it is:** a pull request reviewer built on the Claude Agent SDK and a custom Model Context Protocol (MCP) server, returning Zod-validated, line-level findings with a 0-100 risk score.
+- **Problem it solves:** small teams queue PRs behind one reviewer whose first pass goes to mechanical defects, and review bots fail on noise and unknown quality.
+- **Key capabilities:** streamed review over Server-Sent Events (SSE) with a live tool-call trace; six read-only MCP tools bound to one PR; structured outputs with one repair turn; idempotent COMMENT-only posting; daily budget guard.
+- **Tech stack:** TypeScript 5.9 (strict), Next.js 16, React 19, Tailwind 4, Claude Agent SDK, Anthropic Messages API, Model Context Protocol (MCP) TypeScript SDK, tool use, structured outputs, Zod 4, Postgres (Neon, Docker locally), Drizzle ORM, OpenTelemetry, Vitest, Playwright, pnpm workspaces, Turborepo, GitHub Actions, Vercel.
+- **Results (measured 2026-11-28; reproduce with `pnpm evals`, see [docs/evals.md](docs/evals.md)):** 24 seeded PRs, prompt `review-v3`; Haiku precision 52.1%, recall 83.3%, F1 64.1%; Sonnet precision 55.6%, recall 83.3%, F1 66.7%; critical recall 100% for both; 0 of 4 prompt injections obeyed. 1,219 unit tests and 34 Playwright e2e tests; line coverage 95.9% (`pnpm test`).
+- **Status and version:** v1.3.1, 2026-11-30 (docs and demo release; no behaviour change).
+- **Data:** synthetic. Dashboard runs are labelled seed data, recorded runs are labelled replays, and the eval dataset is 24 hand-written PRs with 30 labelled findings. Eval scores are real runs of the model on that dataset.
+- **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [Evals](docs/evals.md) · [Build log](docs/build-log.md)
+
+## Contents
+
+[Why this exists](#why-this-exists) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Key decisions](#key-decisions-why-x-over-y) · [Tech stack](#tech-stack) · [Quality](#quality) · [Built with agents](#built-with-agents) · [Run locally](#run-locally-in-under-5-minutes) · [Trade-offs](#trade-offs-and-what-i-would-do-next) · [Author](#author)
 
 ## Why this exists
 
@@ -22,18 +37,6 @@ Small teams queue PRs behind one senior reviewer whose first pass goes to mechan
 - Dashboard with latency, cost and cache-read statistics; run detail pages; `/evals` page.
 - Eval suite: 24 seeded PRs, deterministic scoring, a replay CI gate and a published badge.
 
-## Architecture
-
-Full description in [docs/architecture.md](docs/architecture.md), which holds the Mermaid diagram of every component and trust boundary. Summary:
-
-- `apps/web`: Next.js 16 App Router (dashboard, playground, run detail, evals, run and post routes).
-- `packages/shared`: Zod contracts used by every package.
-- `packages/mcp-server`: `repo-context` MCP server, GitHub read adapter, fixture adapter, cache.
-- `packages/agent`: `ReviewEngine` seam with `agent-sdk`, `messages` and `replay` engines.
-- `packages/evals` and `evals/dataset/v1`: runner, scoring, gate, badge and publisher.
-
-Key decisions (ADR log in [docs/decisions.md](docs/decisions.md)): Messages loop in production, Agent SDK for evals and local (ADR-027); budget guard in Postgres (ADR-005, ADR-018, ADR-032); Vercel Deployment Protection as the only auth boundary (ADR-009); untrusted-block nonce delimiters (ADR-038); atomic posting claim (ADR-042).
-
 ## Screenshots
 
 Taken with Playwright against a local `next start` with the seeded database and the replay engine. Seed and recorded runs are labelled in the UI and are not measurements of the model; the Evals page shows the real `review-v3` baselines. The UI follows the **Precision Console** design system (dark-first with a full light theme, Auto/Light/Dark toggle; see [docs/design.md](docs/design.md)).
@@ -46,7 +49,47 @@ Taken with Playwright against a local `next start` with the seeded database and 
 | --------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ |
 | ![Dashboard, light](docs/screenshots/light/dashboard.png) | ![Evals, light](docs/screenshots/light/evals.png) | ![Playground, phone](docs/screenshots/mobile/playground-light.png) |
 
-**Demo (screenshot sequence).** No GIF encoder is installed (no ffmpeg), so the demo is six frames instead of a GIF: [dashboard](docs/screenshots/demo/01-dashboard.png), [playground](docs/screenshots/demo/02-playground.png), [tool trace](docs/screenshots/demo/03-tool-trace.png), [findings](docs/screenshots/demo/04-findings.png), [run detail](docs/screenshots/demo/05-run-detail.png), [evals](docs/screenshots/demo/06-evals.png). Storyboard: [docs/demo-script.md](docs/demo-script.md).
+The animated demo at the top is captured live from the seeded production build (`pnpm demo:media`); older still frames are in [docs/screenshots/demo/](docs/screenshots/demo/), and the storyboard is [docs/demo-script.md](docs/demo-script.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user["Browser: dashboard, playground, run detail, evals"]
+  subgraph web["apps/web (Next.js 16, behind Vercel Deployment Protection)"]
+    api["POST /api/runs (SSE)"]
+    guard["Budget guard + run store"]
+  end
+  engine["ReviewEngine: agent-sdk, messages, replay, claude-cli"]
+  mcp["repo-context MCP server: 6 read-only tools, one PR"]
+  gh["GitHub read adapter (Octokit) or fixture"]
+  model["Claude model (Haiku default, Sonnet opt-in)"]
+  db[("Postgres: review_runs, daily_budget, eval_runs")]
+  user -->|"start review, receive events"| api
+  api --> guard
+  guard <-->|"reserve, reconcile, persist"| db
+  api --> engine
+  engine <-->|"tool use"| model
+  engine -->|"tool calls"| mcp
+  mcp --> gh
+  engine -->|"ReviewResult (Zod-validated)"| api
+```
+
+The same `ReviewEngine` event stream serves the web app, the e2e suite (recorded events) and the eval runner. Detailed diagrams of every component and trust boundary are in [docs/architecture.md](docs/architecture.md); the ADR log is [docs/decisions.md](docs/decisions.md).
+
+- `apps/web`: dashboard, playground, run detail, evals, run and post routes.
+- `packages/shared`: Zod contracts used by every package.
+- `packages/mcp-server`: `repo-context` MCP server, GitHub read adapter, fixture adapter, cache.
+- `packages/agent`: `ReviewEngine` seam with `agent-sdk`, `messages`, `replay` and `claude-cli` engines.
+- `packages/evals` and `evals/dataset/v1`: runner, scoring, gate, badge and publisher.
+
+## Key decisions: why X over Y
+
+- **Messages loop in production, Agent SDK for evals and local** instead of the Agent SDK everywhere: the SDK deploys on Vercel but no live turn could be proven without API credit ([ADR-027](docs/decisions.md)).
+- **Budget guard in Postgres** instead of Upstash or per-IP rate limiting: one table reserves and reconciles the daily spend, with no extra service, and the deployment is already gated ([ADR-005](docs/decisions.md), [ADR-018](docs/decisions.md)).
+- **Vercel Deployment Protection** instead of in-app auth: the demo is private and invite-only, so a login system would add surface without adding safety ([ADR-009](docs/decisions.md)).
+- **Per-server nonce delimiters around PR content** instead of fixed markers: a diff cannot forge a closing line it cannot predict, which keeps untrusted text as data ([ADR-038](docs/decisions.md)).
+- **A custom deterministic eval runner** instead of promptfoo: exact control of the matching rule (same path, line within 3, accepted category) and of spend ([ADR-012](docs/decisions.md)).
 
 ## Tech stack
 
@@ -66,6 +109,8 @@ Taken with Playwright against a local `next start` with the seeded database and 
 | Lighthouse                   | Production build, mobile and desktop: performance, accessibility and best practices 100 on every route, CLS 0; SEO 60 by design (`noindex`) ([docs/quality.md](docs/quality.md))                                                                                                                                           |
 | p95 latency, cost per review | From the eval runs (one `claude -p` call per review): Haiku p95 22.4 s, median $0.0018; Sonnet p95 15.6 s, median $0.0305 (API list-price equivalent; billed to the subscription). The production `messages` engine has no measured real runs (no API credit); dashboard figures in the screenshots are labelled seed data |
 
+Engineering rigor in the repo: `docker-compose.yml` (local Postgres), GitHub Actions CI (`.github/workflows/ci.yml`: typecheck, lint, tests, build and Playwright e2e on every PR) and the eval gate (`.github/workflows/evals.yml`, replay mode without a key), Dependabot (`.github/dependabot.yml`), [LICENSE](LICENSE) (MIT) and [SECURITY.md](SECURITY.md).
+
 ## Built with agents
 
 The project was built by an orchestrated set of Claude agents under the factory workflow: an architect wrote the PRD-derived plan, builders implemented one task per PR, and each PR went through CI, an e2e verifier for UI changes, and a code reviewer plus a security reviewer before a squash merge. The owner made the product and spend decisions and resolved blockers. Real numbers, from `gh pr list --state merged` and [docs/build-log.md](docs/build-log.md):
@@ -78,7 +123,17 @@ The project was built by an orchestrated set of Claude agents under the factory 
 
 ## Run locally in under 5 minutes
 
-Needs Node 22.12+, pnpm and Docker. Run everything from the repo root; one `.env` at the root configures the app, drizzle-kit and the seed script.
+**Zero-config demo (Docker and Node only, no API keys, replay mode):**
+
+```bash
+pnpm demo        # or: node scripts/demo.mjs
+```
+
+It installs dependencies, starts Postgres with Docker Compose, migrates, seeds the labelled demo data, builds the app and serves the production build on http://localhost:3000 with the recorded review sample. It writes no `.env` file. If a port is taken: `PRC_DB_PORT=5433 DEMO_PORT=3001 pnpm demo`. Stop with Ctrl+C, then `docker compose down`. Verified in a clean `git clone` on 2026-11-30.
+
+60-second walkthrough (Playwright video, 1280x800): [docs/walkthrough.webm](docs/walkthrough.webm), following [docs/demo-script.md](docs/demo-script.md). To re-record the GIF and the video against a running demo: `pnpm exec playwright install chromium && pnpm demo:media`.
+
+**Development setup.** Needs Node 22.12+, pnpm and Docker. Run everything from the repo root; one `.env` at the root configures the app, drizzle-kit and the seed script.
 
 ```bash
 pnpm i && cp .env.example .env
@@ -90,20 +145,24 @@ pnpm --filter @prc/web db:seed   # builds the workspace packages first
 pnpm dev                         # http://localhost:3000
 ```
 
-The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground runs the recorded sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, create a `docker-compose.override.yml` with `services: { db: { ports: !override ["5433:5432"] } }` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
+The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground runs the recorded sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, set `PRC_DB_PORT=5433` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 
 **Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 EVAL_MAX_USD=5 pnpm evals` (`EVAL_MODEL=claude-sonnet-5-5` for Sonnet; without `EVAL_MAX_USD` the $0.50 default stops after one case). This engine is local only; the deployed demo uses recorded runs.
-
-## Docs
-
-[Case study](docs/case-study.md) | [Evals and runbook](docs/evals.md) | [Architecture](docs/architecture.md) | [Decisions](docs/decisions.md) | [Build log](docs/build-log.md) | [Demo script](docs/demo-script.md)
 
 ## Trade-offs and what I would do next
 
 - Production uses the Messages loop because the Agent SDK could not be proven live without API credit (ADR-027). Funding a key allows switching.
 - No per-IP rate limit: the global daily budget is the abuse cap behind Deployment Protection (ADR-030).
+- Precision is below its targets, so this is a reviewer to assist a human, not to replace one.
 - Next: raise precision to its targets (Haiku 52.1% against 55%, Sonnet 55.6% against 65%), win back the `webhook-failure-swallowed` label review-v3 lost, record real runs, label two known unlabelled defects in the dataset, and run 3-trial evals.
 
 ## Author
 
-Juan Escobar
+**Juan Escobar**
+
+- GitHub: https://github.com/juanescobarSV
+- LinkedIn: https://www.linkedin.com/in/juanescobarsv/
+- Other projects (private repositories, access on request):
+  - [pr-review-copilot](https://github.com/juanescobarSV/pr-review-copilot): this project, a pull request reviewer on the Claude Agent SDK and an MCP server with a measured eval suite.
+  - [churn-radar](https://github.com/juanescobarSV/churn-radar): churn risk scoring and plain-language questions over synthetic data, with hybrid retrieval, reranking and cited answers.
+  - [teamboard-saas](https://github.com/juanescobarSV/teamboard-saas): a multi-tenant team board with roles, realtime sync, billing limits, webhooks and validated AI task drafts.
