@@ -1,6 +1,10 @@
 import type { EngineKind, ReviewEngine } from "@prc/shared";
 import { createAgentSdkEngine } from "./engines/agent-sdk.js";
-import { createClaudeCliEngine, type ClaudeCliEngineOptions } from "./engines/claude-cli.js";
+import {
+  cliPrecisionFromEnv,
+  createClaudeCliEngine,
+  type ClaudeCliEngineOptions,
+} from "./engines/claude-cli.js";
 import { createMessagesEngine } from "./engines/messages.js";
 import { ReplayEngine, type RecordingSource, type ReplayOptions } from "./replay.js";
 
@@ -19,7 +23,7 @@ export function createEngine(kind: EngineKind, options: CreateEngineOptions = {}
     case "messages":
       return createMessagesEngine();
     case "claude-cli":
-      return createClaudeCliEngine(options.cli);
+      return createClaudeCliEngine(options.cli ?? cliPrecisionFromEnv());
     case "replay":
       return new ReplayEngine(options.recording ?? (() => null), {
         speed: options.speed,

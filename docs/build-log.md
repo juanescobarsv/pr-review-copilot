@@ -170,3 +170,13 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 - Added LICENSE (MIT), SECURITY.md, `.github/dependabot.yml` (npm and github-actions, weekly, grouped), `llms.txt`, package.json description, keywords, repository, author, license, version 1.3.1; repo CLAUDE.md synced with the operating protocol and token-efficiency sections; `docs/operating-protocol.md` and `docs/decision-log.tsv` added.
 - Demo: `pnpm demo` zero-config command verified in a clean `git clone` (own Postgres container, production build, replay engine, no `.env`); `docs/demo.gif` (188 KB, 9 s), `docs/screenshots/demo-fallback.png` and `docs/walkthrough.webm` (4.6 MB, about 62 s) captured from it with `pnpm demo:media`. ADR-052.
 - Numbers in the README are unchanged from the 2026-11-28 measurements.
+
+## v1.4.0 Eval rigor and precision (2026-11-30)
+
+- Goal: held-out evaluation, confidence intervals and higher precision, on the subscription only (no API credit), sequential runs, deployment unchanged (replay-only, protected).
+- PR #65: dataset v2, 42 held-out PRs (TS, Python, Go; 14 each: 2 per defect category, 2 clean, 2 injection), written by three parallel authors in separate worktrees, audited by three independent reviewers (one label description fixed, one Go case with unlabelled extra defects kept and disclosed), a no-tuning guard test (probe-verified to fail), dev cases labelled by category and language.
+- PR #66: `review-v4` (confidence), Haiku critic, `applyPrecision`, stats module (Wilson, seeded bootstrap), `evals:stats`, held-out ledger. Lean review found two ledger bugs (id reserved only after a clean run; check and write not atomic): fixed by reserving the id before spending. The critic now treats the findings list as data.
+- Dev reruns on `review-v4`: Haiku raw 63.2% precision (v3: 52.1%), Sonnet 56.8%. Operating points fixed on dev before touching the held-out set (decision log).
+- Held-out, one run per model (critic annotating, filter applied offline): Haiku at confidence 70: 70.5% precision, 84.2% recall; Sonnet at 80: 76.7% and 89.5%. Intervals in docs/eval-stats.md; goal met as a point estimate only.
+- Process incident: a PR reviewer agent briefly switched branches in the shared checkout while the Haiku held-out run was loading; results were unaffected (built `dist`, identical v2 data on both branches) but later reviewers were told to use `git show` only.
+- Spend: held-out API-equivalent $0.127 (Haiku) and $1.358 (Sonnet); dev $0.061 and $0.712. Subscription billed no API credit.

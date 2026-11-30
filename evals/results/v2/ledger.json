@@ -1,0 +1,14 @@
+{
+  "runs": [
+    {
+      "configId": "haiku-review-v4",
+      "model": "claude-haiku-5-5",
+      "at": "2026-11-30T13:15:54.281Z"
+    },
+    {
+      "configId": "sonnet-review-v4",
+      "model": "claude-sonnet-5-5",
+      "at": "2026-11-30T13:29:00.129Z"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import {
   answerOf,
   buildCliArgs,
   buildCliEnv,
+  cliPrecisionFromEnv,
   createClaudeCliEngine,
   nextCursorOf,
   spawnRunner,
@@ -386,5 +387,23 @@ describe("claude-cli helpers", () => {
     const res = await pending;
     expect(res.code).not.toBe(0);
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+});
+
+describe("cliPrecisionFromEnv", () => {
+  it("is empty by default and ignores malformed values", () => {
+    expect(cliPrecisionFromEnv({})).toEqual({});
+    expect(cliPrecisionFromEnv({ PRC_MIN_CONFIDENCE: "abc" })).toEqual({});
+    expect(cliPrecisionFromEnv({ PRC_MIN_CONFIDENCE: "150" })).toEqual({});
+    expect(cliPrecisionFromEnv({ PRC_MIN_CONFIDENCE: "" })).toEqual({});
+  });
+  it("reads the bar and the critic", () => {
+    expect(cliPrecisionFromEnv({ PRC_MIN_CONFIDENCE: "70" })).toEqual({
+      precision: { minConfidence: 70 },
+    });
+    expect(cliPrecisionFromEnv({ PRC_MIN_CONFIDENCE: "80", PRC_CRITIC: "1" })).toEqual({
+      critic: true,
+      precision: { minConfidence: 80, dropUnsupported: true },
+    });
   });
 });

@@ -1,2 +1,3 @@
 timestamp	phase	decision	why	evidence	result
 2026-11-30T13:01:33Z	T48	Operating points chosen on dev only: Haiku confidence>=70, Sonnet confidence>=80, critic off (max dev precision with dev recall>=75%; critic adds nothing at those bars)	Haiku dev 76.7%P/83.3%R at 70; Sonnet 79.3%P/80.0%R at 80; critic dropped 1/38 and 2/44 findings	evals/results/v1/*.reviews.json	frozen before the held-out run
+2026-11-30T13:31:22Z	T49	Ship v1.4.0: held-out eval, intervals, review-v4 confidence + critic	goal precision>70% recall>=75% on held-out	docs/eval-stats.md; held-out Haiku 70.5%P/84.2%R, Sonnet 76.7%P/89.5%R	goal met as point estimates; intervals do not show it conclusively

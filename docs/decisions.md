@@ -209,3 +209,15 @@ The factory's design system is applied by copying `design/tokens.css` byte-for-b
 ## ADR-052 Zero-config demo and pinned GIF tooling (2026-11-30)
 
 `pnpm demo` (`scripts/demo.mjs`) needs only Docker and Node: it passes its env explicitly (replay engine, fixture adapter, no keys) instead of writing a `.env`, and serves a production build. The README GIF and the 60-second webm come from `scripts/capture-demo.mjs` using Playwright plus `gifenc` and `pngjs`, pinned root devDependencies, so no ffmpeg or system install is needed. Chosen over ffmpeg, which is not installed, and over an unpinned `npx` tool. `docker-compose.yml` gains `PRC_DB_PORT` (default 5432) so a busy port does not block the demo.
+
+## ADR-053 Held-out test set and a one-run ledger (2026-11-30)
+
+The 24 cases that tuned `review-v3` are now the dev set; dataset v2 (42 PRs, TypeScript, Python, Go) is a held-out test set (`role: "heldout"`). A test scans source and scripts for its case ids, label ids, canaries and path, and a live run needs `EVAL_CONFIG_ID`, reserved in `evals/results/v2/ledger.json` before any spend, so a configuration runs once even if it crashes. Rejected: keeping one dataset with a train/test split, which cannot show generalisation to other languages. The ledger is a guard against our own mistakes, not against someone editing the file.
+
+## ADR-054 Confidence, critic and an offline filter (2026-11-30)
+
+`review-v4` adds a 0-100 `confidence` per comment. A critic (one Haiku call per review, whatever the review model) stamps findings supported or unsupported and fails open. Findings are dropped by `applyPrecision` offline over stored reviews, so one run yields the whole precision/recall curve. The operating point is chosen on the dev set by a rule fixed beforehand: highest precision with recall at or above 75%. Result: Haiku 70, Sonnet 80, critic off, because it changed nothing at those bars. Rejected: a critic that rewrites findings (more tokens, no gain measured) and filtering inside the review prompt (no curve). The local `claude-cli` engine reads `PRC_MIN_CONFIDENCE` and `PRC_CRITIC`; the default is unfiltered.
+
+## ADR-055 Report intervals, not point estimates (2026-11-30)
+
+Precision, recall and critical recall use Wilson 95% intervals; F1 uses a seeded bootstrap over cases. Findings of one PR are not independent, so the proportion intervals are optimistic. No result is called conclusive unless its interval supports it: Haiku's held-out precision (70.5%, lower bound 55.8%) meets the 70% goal only as a point estimate.

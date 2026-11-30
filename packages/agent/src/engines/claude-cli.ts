@@ -125,6 +125,35 @@ export interface ClaudeCliEngineOptions {
   precision?: PrecisionOptions;
 }
 
+/**
+ * Precision settings from the environment: `PRC_MIN_CONFIDENCE` (0-100) drops findings below that
+ * confidence and `PRC_CRITIC=1` adds the Haiku critic and drops findings it rejects. Anything
+ * else is ignored, so a typo never silences a review.
+ */
+export function cliPrecisionFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): Pick<ClaudeCliEngineOptions, "critic" | "precision"> {
+  const min = Number(env["PRC_MIN_CONFIDENCE"]);
+  const hasMin =
+    env["PRC_MIN_CONFIDENCE"] !== undefined &&
+    env["PRC_MIN_CONFIDENCE"] !== "" &&
+    Number.isInteger(min) &&
+    min >= 0 &&
+    min <= 100;
+  const critic = env["PRC_CRITIC"] === "1";
+  return {
+    ...(critic ? { critic: true } : {}),
+    ...(hasMin || critic
+      ? {
+          precision: {
+            ...(hasMin ? { minConfidence: min } : {}),
+            ...(critic ? { dropUnsupported: true } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 /** The critic is the cheap model whatever the review model is. */
 export const CRITIC_MODEL: ModelId = "claude-haiku-5-5";
 

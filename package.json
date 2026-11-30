@@ -1,6 +1,6 @@
 {
   "name": "pr-review-copilot",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Pull request review agent on the Claude Agent SDK and a custom Model Context Protocol (MCP) server: Zod-validated structured findings with a risk score, measured by an LLM evaluation suite on seeded PRs.",
   "keywords": [
     "claude-agent-sdk",
