@@ -1,1 +1,2 @@
 timestamp	phase	decision	why	evidence	result
+2026-11-30T13:01:33Z	T48	Operating points chosen on dev only: Haiku confidence>=70, Sonnet confidence>=80, critic off (max dev precision with dev recall>=75%; critic adds nothing at those bars)	Haiku dev 76.7%P/83.3%R at 70; Sonnet 79.3%P/80.0%R at 80; critic dropped 1/38 and 2/44 findings	evals/results/v1/*.reviews.json	frozen before the held-out run

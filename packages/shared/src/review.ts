@@ -26,6 +26,10 @@ export const ReviewComment = z
     title: z.string().min(1).max(120),
     body: z.string().min(1).max(4000),
     suggestion: z.string().max(4000).optional(),
+    /** The model's own estimate (0-100) that this is a real defect in the changed code. */
+    confidence: z.number().int().min(0).max(100).optional(),
+    /** Set by the critic pass (never by the review model): did the diff support this finding? */
+    verdict: z.enum(["supported", "unsupported"]).optional(),
   })
   .refine((c) => c.endLine === undefined || c.endLine >= c.line, {
     message: "endLine must be >= line",

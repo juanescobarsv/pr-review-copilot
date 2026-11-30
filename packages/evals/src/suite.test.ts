@@ -229,7 +229,10 @@ describe("runSuite", () => {
     });
     expect(outcome.totalCostUsd).toBeCloseTo(0.2, 10);
     expect(outcome.file).toBe(join(await realpath(out), "claude-haiku-5-5.partial.json"));
-    expect(await readdir(out)).toEqual(["claude-haiku-5-5.partial.json"]);
+    expect((await readdir(out)).sort()).toEqual([
+      "claude-haiku-5-5.partial.json",
+      "claude-haiku-5-5.partial.reviews.json",
+    ]);
     const written = EvalRunSummary.parse(
       JSON.parse(await readFile(join(out, "claude-haiku-5-5.partial.json"), "utf8")),
     );
@@ -258,6 +261,32 @@ describe("runSuite", () => {
     expect(await readdir(out)).toEqual([]);
   });
 
+  it("runs a held-out dataset once per EVAL_CONFIG_ID, in full", async () => {
+    const out = await mkdtemp(join(tmpdir(), "prc-suite-"));
+    const root = await cleanDataset(2);
+    const manifestPath = join(root, "evals", "dataset", "v1", "dataset.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, role: "heldout" }));
+    const overrides = { root, engineFor: () => fakeLive(0.001), targetFor: fakeTarget, retries: 0 };
+    const full = { EVAL_SUBSET: "full" };
+
+    await expect(runSuite(liveEnv(out, full), overrides)).rejects.toThrow(/EVAL_CONFIG_ID/);
+    await expect(
+      runSuite(liveEnv(out, { EVAL_CONFIG_ID: "cfg-a", EVAL_SUBSET: "smoke" }), overrides),
+    ).rejects.toThrow(/in full/);
+
+    const env = liveEnv(out, { ...full, EVAL_CONFIG_ID: "cfg-a" });
+    expect((await runSuite(env, overrides)).stopped).toBe(false);
+    await expect(runSuite(env, overrides)).rejects.toThrow(/already ran/);
+    const other = liveEnv(out, { ...full, EVAL_CONFIG_ID: "cfg-b" });
+    expect((await runSuite(other, overrides)).stopped).toBe(false);
+
+    // A run that fails before scoring anything still burns its id.
+    const dead = liveEnv(out, { ...full, EVAL_CONFIG_ID: "cfg-c" });
+    await expect(runSuite(dead, { ...overrides, engineFor: () => unavailable })).rejects.toThrow();
+    await expect(runSuite(dead, overrides)).rejects.toThrow(/already ran/);
+  });
+
   it("writes only *.partial.json when no live attempt produced a valid output", async () => {
     const out = await mkdtemp(join(tmpdir(), "prc-suite-"));
     const modelError: ReviewEngine = {
@@ -281,7 +310,10 @@ describe("runSuite", () => {
       retries: 0,
     });
     expect(outcome).toMatchObject({ stopped: true, stopReason: "no_valid_output" });
-    expect(await readdir(out)).toEqual(["claude-haiku-5-5.partial.json"]);
+    expect((await readdir(out)).sort()).toEqual([
+      "claude-haiku-5-5.partial.json",
+      "claude-haiku-5-5.partial.reviews.json",
+    ]);
   });
 
   it("rejects malformed settings", async () => {

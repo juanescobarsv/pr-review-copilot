@@ -25,8 +25,14 @@ import {
   RepairLimitError,
   buildSystemPrompt,
   collectSecretValues,
+  CriticOutput,
+  applyPrecision,
+  applyVerdicts,
+  buildCriticPrompt,
   finalizeReview,
+  formatFindingsForCritic,
   mapLimitToStatus,
+  type PrecisionOptions,
   type LimitKind,
 } from "../core/index.js";
 import { ZERO_USAGE, addUsage } from "../usage.js";
@@ -113,7 +119,14 @@ export interface ClaudeCliEngineOptions {
   bin?: string;
   runner?: CliRunner;
   maxContextChars?: number;
+  /** Run the second-pass critic (always on Haiku) and stamp each comment with its verdict. */
+  critic?: boolean;
+  /** Drop findings after the review and the critic (see `applyPrecision`). Off by default. */
+  precision?: PrecisionOptions;
 }
+
+/** The critic is the cheap model whatever the review model is. */
+export const CRITIC_MODEL: ModelId = "claude-haiku-5-5";
 
 /** The fields read from `claude -p --output-format json`; anything else is ignored. */
 const CliResult = z.object({
@@ -176,6 +189,20 @@ function toUsage(raw: CliResult["usage"]): TokenUsage {
 
 function reviewJsonSchema(): string {
   const schema = z.toJSONSchema(ReviewResult, { unrepresentable: "any" }) as Record<
+    string,
+    unknown
+  >;
+  delete schema["$schema"];
+  // `verdict` is written by the critic, never by the review model.
+  const comment = (
+    schema["properties"] as Record<string, { items?: { properties?: Record<string, unknown> } }>
+  )["comments"]?.items?.properties;
+  if (comment) delete comment["verdict"];
+  return JSON.stringify(schema);
+}
+
+function criticJsonSchema(): string {
+  const schema = z.toJSONSchema(CriticOutput, { unrepresentable: "any" }) as Record<
     string,
     unknown
   >;
@@ -309,7 +336,7 @@ export function createClaudeCliEngine(options: ClaudeCliEngineOptions = {}): Rev
   return {
     kind: "claude-cli",
     async *run(input: ReviewEngineInput, deps: ReviewEngineDeps): AsyncGenerator<RunEvent> {
-      yield* pipeline(input, deps, runner, maxContext);
+      yield* pipeline(input, deps, runner, maxContext, options);
     },
   };
 }
@@ -319,6 +346,7 @@ async function* pipeline(
   deps: ReviewEngineDeps,
   runner: CliRunner,
   maxContext: number,
+  options: ClaudeCliEngineOptions,
 ): AsyncGenerator<RunEvent> {
   const startedAt = Date.now();
   const t = (): number => Math.max(0, Date.now() - startedAt);
@@ -355,7 +383,9 @@ async function* pipeline(
   let total: TokenUsage = { ...ZERO_USAGE };
   let cliCostUsd = 0;
   let seq = 0;
-  const cost = (): number => computeCostUsd(model, requests);
+  const criticRequests: TokenUsage[] = [];
+  const cost = (): number =>
+    computeCostUsd(model, requests) + computeCostUsd(CRITIC_MODEL, criticRequests);
   const pending: RunEvent[] = [];
   let root: string | undefined;
   let mcp: Client | undefined;
@@ -408,6 +438,38 @@ async function* pipeline(
     if (parsed.is_error || parsed.subtype !== "success")
       throw new RunStop("failed", "model_error", MESSAGES.model_error);
     return parsed;
+  };
+
+  /** Second pass: one Haiku call that judges every finding against the same diff context. */
+  const critique = async (result: ReviewResult, context: string): Promise<ReviewResult> => {
+    const findings = result.comments.filter((c) => c.severity !== "info");
+    if (findings.length === 0) return result;
+    if (cost() >= limits.maxCostUsd) return result;
+    const res = await runner({
+      args: buildCliArgs(CRITIC_MODEL, buildCriticPrompt(), criticJsonSchema()),
+      stdin: `${context}\n\n### Findings to check\n${formatFindingsForCritic(result.comments)}\n\nJudge every finding and answer with the JSON object described in the instructions.`,
+      env: buildCliEnv(),
+      cwd: root ?? tmpdir(),
+      signal,
+    });
+    check();
+    if (res.spawnFailed || res.overflow === true) return result;
+    let parsed: CliResult | null;
+    try {
+      const r = CliResult.safeParse(JSON.parse(res.stdout));
+      parsed = r.success ? r.data : null;
+    } catch {
+      parsed = null;
+    }
+    if (parsed === null) return result;
+    const usage = toUsage(parsed.usage);
+    criticRequests.push(usage);
+    total = addUsage(total, usage);
+    cliCostUsd += parsed.total_cost_usd ?? 0;
+    if (parsed.is_error || parsed.subtype !== "success") return result;
+    const verdicts = CriticOutput.safeParse(answerOf(parsed));
+    // A critic that fails to answer never removes findings: the review stands as written.
+    return verdicts.success ? applyVerdicts(result, verdicts.data) : result;
   };
 
   try {
@@ -540,7 +602,13 @@ async function* pipeline(
     );
     yield* pending.splice(0);
     if (outcome.ok) {
-      yield { type: "result", t: t(), result: outcome.result, repaired: outcome.repaired };
+      let reviewed: ReviewResult = outcome.result;
+      if (options.critic === true) {
+        yield { type: "status", t: t(), phase: "validating" };
+        reviewed = await critique(reviewed, sections.join("\n\n"));
+      }
+      if (options.precision !== undefined) reviewed = applyPrecision(reviewed, options.precision);
+      yield { type: "result", t: t(), result: reviewed, repaired: outcome.repaired };
       status = "succeeded";
     } else {
       status = outcome.status;

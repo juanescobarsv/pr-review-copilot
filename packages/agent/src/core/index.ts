@@ -22,3 +22,11 @@ export {
   type FinalizeOutcome,
 } from "./repair.js";
 export * from "./limits.js";
+export {
+  CriticOutput,
+  applyPrecision,
+  applyVerdicts,
+  buildCriticPrompt,
+  formatFindingsForCritic,
+  type PrecisionOptions,
+} from "./precision.js";

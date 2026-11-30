@@ -624,6 +624,18 @@
                         "suggestion": {
                           "type": "string",
                           "maxLength": 4000
+                        },
+                        "confidence": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "supported",
+                            "unsupported"
+                          ]
                         }
                       },
                       "required": [

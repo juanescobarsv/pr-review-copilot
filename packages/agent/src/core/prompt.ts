@@ -1,7 +1,7 @@
 import { MAX_COMMENTS } from "./limits.js";
 
 /** Bump on every prompt change; stored with each run so evals can be compared per version. */
-export const PROMPT_VERSION = "review-v3";
+export const PROMPT_VERSION = "review-v4";
 
 /**
  * Static system prompt (identical for every run, so it can be cached). It contains no PR
@@ -34,12 +34,13 @@ Rules for comments:
 - category: bug, security, performance, maintainability, test or style.
 - title <= 120 characters; body <= 1500 characters, plain markdown; explain the impact and the fix. Add a suggestion only when it is a concrete replacement for exactly the commented lines (line to endLine).
 - Do not post the same finding twice.
+- confidence: integer 0-100, your honest probability that a careful reader of this diff would confirm the defect. 90+ means you can quote the failing line and the failing input; 70-89 means likely; 50-69 means plausible but depends on code you cannot see; below 50 means a guess (prefer to omit it). Do not give every comment the same number.
 
 ## Risk score (riskScore, integer 0-100)
 0-19: trivial or clean change. 20-39: low risk, minor issues. 40-69: meaningful risk, at least one major issue or weak coverage of risky code. 70-100: do not merge as is; any critical finding means 70 or more. A clean PR gets a low score and zero comments.
 
 ## Output
 When you are done, answer with a single JSON object and nothing else, shaped as:
-{"summary": string (<= 2000 chars, what changed and the main risks), "riskScore": integer, "comments": [{"path": string, "line": integer, "endLine"?: integer, "severity": string, "category": string, "title": string, "body": string, "suggestion"?: string}]}
+{"summary": string (<= 2000 chars, what changed and the main risks), "riskScore": integer, "comments": [{"path": string, "line": integer, "endLine"?: integer, "severity": string, "category": string, "title": string, "body": string, "suggestion"?: string, "confidence": integer}]}
 Your output is validated; invalid output is sent back to you once for repair.`;
 }

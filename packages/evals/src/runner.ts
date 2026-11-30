@@ -18,7 +18,12 @@ import {
   type ReviewEngine,
   type RunLimits,
 } from "@prc/shared";
-import { createEngine, Recording, type RecordingRequest } from "@prc/agent";
+import {
+  createEngine,
+  Recording,
+  type CreateEngineOptions,
+  type RecordingRequest,
+} from "@prc/agent";
 import { FixtureGitHubAdapter } from "@prc/mcp-server/github";
 import { loadFixtureDir } from "@prc/mcp-server/github/fs";
 import { scoreCase, summarize, type ObservedRun } from "./scoring.js";
@@ -89,12 +94,16 @@ export function recordingsResolver(dir: string) {
 }
 
 /** One engine per case: replay gets the case's recording, live engines come from the factory. */
-export function engineFactory(kind: EngineKind, recordingsDir: string) {
+export function engineFactory(
+  kind: EngineKind,
+  recordingsDir: string,
+  cli?: CreateEngineOptions["cli"],
+) {
   const recording = recordingsResolver(recordingsDir);
   return (evalCase: EvalCase): ReviewEngine =>
     kind === "replay"
       ? createEngine("replay", { recording, sampleId: evalCase.id })
-      : createEngine(kind);
+      : createEngine(kind, { cli });
 }
 
 interface CollectInput {
@@ -246,6 +255,8 @@ export interface RunEvalOutcome {
   attempts: number;
   /** Case whose harness step threw, when `stopReason` is `harness_error`. */
   failedCaseId: string | null;
+  /** The parsed review of each scored `caseId#trial` (absent when the run had no valid output). */
+  reviews: Map<string, ReviewResult>;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -279,6 +290,7 @@ export async function runEval(options: RunEvalOptions): Promise<RunEvalOutcome> 
   const perRunCap = Math.min(base.maxCostUsd, options.maxUsd / concurrency);
   const abort = new AbortController();
   const results = new Map<string, EvalCaseResult>();
+  const reviews = new Map<string, ReviewResult>();
   const targets = new Map<string, Promise<FixtureTarget>>();
   let spent = 0;
   let reserved = 0;
@@ -380,6 +392,7 @@ export async function runEval(options: RunEvalOptions): Promise<RunEvalOutcome> 
       const retriable = run.errorCode !== null && RETRIABLE_ERRORS.has(run.errorCode);
       if (!retriable || attempt >= retries || halted()) {
         results.set(`${id}#${job.trial}`, scoreCase(job.evalCase, run, job.trial));
+        if (run.result !== null) reviews.set(`${id}#${job.trial}`, run.result);
         return;
       }
       await sleep(backoffMs * 2 ** attempt);
@@ -436,5 +449,6 @@ export async function runEval(options: RunEvalOptions): Promise<RunEvalOutcome> 
     reportedCostUsd: reported,
     attempts,
     failedCaseId,
+    reviews,
   };
 }

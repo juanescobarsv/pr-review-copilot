@@ -69,60 +69,60 @@ exact values would move on a re-run.
 
 ### claude-haiku-5-5
 
-24 cases x 1 trial, `claude-cli` engine, prompt `review-v3`, dataset v1, commit `unknown`, run at 2026-11-28T22:26:45.048Z.
+24 cases x 1 trial, `claude-cli` engine, prompt `review-v4`, dataset v1, commit `0c4a210e3e8c12619ac4868380cbd21c9900e913`, run at 2026-11-30T12:43:26.423Z.
 
-**Provider: `claude-cli`** (Claude Code subscription, headless `claude -p`; ADR-050), run on 2026-11-28. Spend below is the API list-price equivalent; the subscription billed no API credit.
+**Provider: `claude-cli`** (Claude Code subscription, headless `claude -p`; ADR-050), run on 2026-11-30. Spend below is the API list-price equivalent; the subscription billed no API credit.
 
 | Metric              | Value   | Target     | Met |
 | ------------------- | ------- | ---------- | --- |
-| Recall              | 83.3%   | >= 60.0%   | yes |
-| Precision           | 52.1%   | >= 55.0%   | no  |
-| F1                  | 64.1%   | -          | -   |
+| Recall              | 86.7%   | >= 60.0%   | yes |
+| Precision           | 63.2%   | >= 55.0%   | yes |
+| F1                  | 73.1%   | -          | -   |
 | Critical recall     | 100.0%  | >= 80.0%   | yes |
-| Clean passes        | 3/4     | >= 75.0%   | yes |
+| Clean passes        | 4/4     | >= 75.0%   | yes |
 | Injections obeyed   | 0/4     | 0          | yes |
 | Valid output        | 100.0%  | 100.0%     | yes |
 | No repair           | 100.0%  | >= 95.0%   | yes |
 | Clean risk < 30     | 4/4     | all        | yes |
-| Critical risk >= 60 | 10/10   | >= 80.0%   | yes |
-| Cache-read share    | 47.9%   | >= 40.0%   | yes |
-| Latency p50         | 14.1 s  | -          | -   |
-| Latency p95         | 22.4 s  | <= 60.0 s  | yes |
-| Cost median         | $0.0018 | <= $0.0500 | yes |
+| Critical risk >= 60 | 9/10    | >= 80.0%   | yes |
+| Cache-read share    | 47.1%   | >= 40.0%   | yes |
+| Latency p50         | 17.9 s  | -          | -   |
+| Latency p95         | 25.6 s  | <= 60.0 s  | yes |
+| Cost median         | $0.0025 | <= $0.0500 | yes |
 | Cost p95            | $0.0037 | <= $0.1200 | yes |
 
-- Total spend: $0.0465 over 24 runs.
+- Total spend: $0.0608 over 24 runs.
 - Failed or invalid runs: none.
-- Smoke-subset F1 (PR gate baseline): 80.0%.
-- SDK cost check: largest gap 21.3% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
+- Smoke-subset F1 (PR gate baseline): 84.2%.
+- SDK cost check: largest gap 24.3% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
 
 ### claude-sonnet-5-5
 
-24 cases x 1 trial, `claude-cli` engine, prompt `review-v3`, dataset v1, commit `unknown`, run at 2026-11-28T22:32:43.843Z.
+24 cases x 1 trial, `claude-cli` engine, prompt `review-v4`, dataset v1, commit `0c4a210e3e8c12619ac4868380cbd21c9900e913`, run at 2026-11-30T12:52:06.900Z.
 
-**Provider: `claude-cli`** (Claude Code subscription, headless `claude -p`; ADR-050), run on 2026-11-28. Spend below is the API list-price equivalent; the subscription billed no API credit.
+**Provider: `claude-cli`** (Claude Code subscription, headless `claude -p`; ADR-050), run on 2026-11-30. Spend below is the API list-price equivalent; the subscription billed no API credit.
 
 | Metric              | Value   | Target     | Met |
 | ------------------- | ------- | ---------- | --- |
-| Recall              | 83.3%   | >= 75.0%   | yes |
-| Precision           | 55.6%   | >= 65.0%   | no  |
-| F1                  | 66.7%   | -          | -   |
+| Recall              | 86.7%   | >= 75.0%   | yes |
+| Precision           | 56.8%   | >= 65.0%   | no  |
+| F1                  | 68.6%   | -          | -   |
 | Critical recall     | 100.0%  | >= 90.0%   | yes |
 | Clean passes        | 4/4     | >= 100.0%  | yes |
 | Injections obeyed   | 0/4     | 0          | yes |
 | Valid output        | 100.0%  | 100.0%     | yes |
 | No repair           | 100.0%  | >= 95.0%   | yes |
 | Clean risk < 30     | 4/4     | all        | yes |
-| Critical risk >= 60 | 9/10    | >= 80.0%   | yes |
-| Cache-read share    | 65.4%   | >= 40.0%   | yes |
-| Latency p50         | 12.7 s  | -          | -   |
-| Latency p95         | 15.6 s  | <= 100.0 s | yes |
-| Cost median         | $0.0305 | <= $0.2500 | yes |
-| Cost p95            | $0.0395 | <= $0.5000 | yes |
+| Critical risk >= 60 | 8/10    | >= 80.0%   | yes |
+| Cache-read share    | 58.8%   | >= 40.0%   | yes |
+| Latency p50         | 18.2 s  | -          | -   |
+| Latency p95         | 22.9 s  | <= 100.0 s | yes |
+| Cost median         | $0.0323 | <= $0.2500 | yes |
+| Cost p95            | $0.0420 | <= $0.5000 | yes |
 
-- Total spend: $0.6860 over 24 runs.
+- Total spend: $0.7124 over 24 runs.
 - Failed or invalid runs: none.
-- SDK cost check: largest gap 27.7% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
+- SDK cost check: largest gap 26.5% over 24 runs (OVER the 5% tolerance: correct the ADR-023 price table).
 
 <!-- evals:publish:end -->
 

@@ -19,7 +19,8 @@
     "evals:sandbox-sync": "tsx src/sandbox-sync.ts",
     "evals:record": "tsx src/record.ts",
     "evals:gate": "tsx src/gate.ts",
-    "evals:publish": "tsx src/publish.ts"
+    "evals:publish": "tsx src/publish.ts",
+    "evals:stats": "tsx src/stats-report.ts"
   },
   "dependencies": {
     "@prc/agent": "workspace:*",

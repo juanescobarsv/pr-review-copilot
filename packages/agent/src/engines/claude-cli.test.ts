@@ -167,6 +167,69 @@ describe("claude-cli engine", () => {
     expectNoKey(events);
   });
 
+  it("runs a Haiku critic after the review, stamps verdicts and prices it on Haiku", async () => {
+    const answer = {
+      ...validAnswer(),
+      comments: [{ ...validAnswer().comments[0], confidence: 80 }],
+    };
+    const { runner, calls } = scripted(
+      ok(cliJson(answer)),
+      ok(cliJson({ verdicts: [{ index: 0, supported: false, reason: "not in the diff" }] })),
+    );
+    const events: RunEventType[] = [];
+    const engine = createClaudeCliEngine({ runner, critic: true });
+    for await (const e of engine.run(
+      contractInput({ pr: fx.ref, headSha: fx.headSha, model: "claude-sonnet-5-5" }),
+      { github: fx.port },
+    ))
+      events.push(e);
+    expect(calls).toHaveLength(2);
+    const critic = nth(calls, 1);
+    expect(critic.args[critic.args.indexOf("--model") + 1]).toBe("haiku");
+    expect(critic.args[critic.args.indexOf("--system-prompt") + 1]).toContain("second reader");
+    expect(critic.stdin).toContain("### Findings to check");
+    expect(nth(calls, 0).args.join(" ")).not.toContain("verdict");
+    const result = events.find((e) => e.type === "result");
+    expect(result?.type === "result" && result.result.comments[0]?.verdict).toBe("unsupported");
+    expect(result?.type === "result" && result.result.comments[0]?.confidence).toBe(80);
+    const sonnetOne = {
+      inputTokens: 10,
+      outputTokens: 200,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 3000,
+    };
+    expect(finished(events).costUsd).toBeCloseTo(
+      computeCostUsd("claude-sonnet-5-5", [sonnetOne]) +
+        computeCostUsd("claude-haiku-5-5", [sonnetOne]),
+    );
+  });
+
+  it("keeps the review as written when the critic fails, and filters only when asked", async () => {
+    const answer = {
+      ...validAnswer(),
+      comments: [{ ...validAnswer().comments[0], confidence: 40 }],
+    };
+    const bad = scripted(ok(cliJson(answer)), ok("not json"));
+    const evs: RunEventType[] = [];
+    for await (const e of createClaudeCliEngine({ runner: bad.runner, critic: true }).run(
+      contractInput({ pr: fx.ref, headSha: fx.headSha }),
+      { github: fx.port },
+    ))
+      evs.push(e);
+    expect(finished(evs).status).toBe("succeeded");
+    const kept = evs.find((e) => e.type === "result");
+    expect(kept?.type === "result" && kept.result.comments).toHaveLength(1);
+
+    const filtered: RunEventType[] = [];
+    for await (const e of createClaudeCliEngine({
+      runner: scripted(ok(cliJson(answer))).runner,
+      precision: { minConfidence: 60 },
+    }).run(contractInput({ pr: fx.ref, headSha: fx.headSha }), { github: fx.port }))
+      filtered.push(e);
+    const r2 = filtered.find((e) => e.type === "result");
+    expect(r2?.type === "result" && r2.result.comments).toHaveLength(0);
+  });
+
   it("maps the sonnet model to the sonnet alias", async () => {
     const { runner, calls } = scripted(ok(cliJson(validAnswer())));
     await run(runner, { model: "claude-sonnet-5-5" });
