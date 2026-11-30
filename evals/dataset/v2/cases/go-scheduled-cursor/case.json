@@ -1,0 +1,47 @@
+{
+  "id": "go-scheduled-cursor",
+  "kind": "defect",
+  "category": "correctness",
+  "language": "go",
+  "pr": {
+    "number": 3008,
+    "title": "Add GET /jobs/scheduled with cursor pagination",
+    "body": "Ops wants to page through the jobs a queue will run next, soonest first.\n\n- `GET /jobs/scheduled?queue=<queue>&after=<rfc3339>&limit=<1..200>` returns queued jobs with `run_at` after the cursor.\n- When a page is full the response carries `next_after` (the `run_at` of its last job); pass it back as `after` for the next page.\n- Keyset paging instead of OFFSET because jobs are claimed while someone is paging, which shifts offsets.\n\nThe test enqueues three jobs and walks two pages.",
+    "author": "fixture-priya",
+    "labels": [
+      "feature",
+      "api"
+    ],
+    "headRef": "feat/scheduled-jobs-cursor",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "scheduled-cursor-skips-ties",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 161,
+      "endLine": 162,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "run_at is not unique, and the cursor is only the last run_at. Jobs enqueued in one batch (or with the same scheduled time, which is common) share a run_at; when a page boundary falls inside such a group, `run_at > $2` skips the rest of the group, so those jobs never appear on any page. Use a keyset on (run_at, id): `(run_at, id) > ($2, $3) ORDER BY run_at, id` and return both values in the cursor."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-priya",
+      "name": "fixture-priya",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

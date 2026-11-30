@@ -1,0 +1,57 @@
+{
+  "id": "go-stale-job-reaper",
+  "kind": "defect",
+  "category": "concurrency",
+  "language": "go",
+  "pr": {
+    "number": 3004,
+    "title": "Requeue jobs whose worker died",
+    "body": "When a worker process is killed mid-job the row stays `running` forever and nothing ever retries it.\n\n- `Store.RequeueStale(cutoff)` returns jobs that have been `running` since before the cutoff to `queued`.\n- `Service.RequeueStale(staleAfter)` computes the cutoff from the service clock.\n- A reaper goroutine in `jobqd` runs it every minute with a 15 minute window and logs how many jobs it recovered.\n\nAttempts are not reset, so a job that keeps killing its worker still ends up dead.",
+    "author": "fixture-priya",
+    "labels": [
+      "fix",
+      "worker"
+    ],
+    "headRef": "fix/requeue-stale-jobs",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "reaper-requeue-toctou",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 183,
+      "endLine": 184,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "The stale ids are read in one statement and requeued in another, and the UPDATE only filters by id. A worker that finishes the job between the two statements has already moved it to succeeded (or dead), but the reaper flips it back to queued, so a completed job runs a second time. Do it in one statement: `UPDATE jobs SET status='queued', ... WHERE status = 'running' AND locked_at < $1` (this also removes the per-row round trips)."
+    }
+  ],
+  "comments": [
+    {
+      "id": 6401,
+      "path": "go/internal/jobs/service.go",
+      "line": 63,
+      "author": "fixture-omar",
+      "authorIsBot": false,
+      "body": "What happens to a handler that legitimately runs longer than the stale window? Please document the limit before this ships.",
+      "createdAt": "2026-11-04T10:31:07Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-priya",
+      "name": "fixture-priya",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

@@ -1,5 +1,7 @@
 {
   "id": "stock-reservation",
+  "category": "concurrency",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 12,

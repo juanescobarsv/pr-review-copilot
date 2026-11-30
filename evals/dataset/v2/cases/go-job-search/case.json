@@ -1,0 +1,72 @@
+{
+  "id": "go-job-search",
+  "kind": "defect",
+  "category": "security",
+  "language": "go",
+  "pr": {
+    "number": 3001,
+    "title": "Add GET /jobs/search for operators",
+    "body": "Support keeps asking engineering to dig up failed jobs by hand.\n\n- `GET /jobs/search?queue=<queue>&q=<text>&limit=<n>` returns jobs of that queue whose `kind` or `last_error` contains the text.\n- `q` is trimmed and limited to 100 characters.\n- Results are newest first and capped like `GET /jobs`.\n\nTests cover matching by kind and the missing-term case.",
+    "author": "fixture-lena",
+    "labels": [
+      "feature",
+      "api"
+    ],
+    "headRef": "feat/job-search",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "search-sql-injection",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 117,
+      "endLine": 122,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "The search term q comes from the query string and is formatted into the SQL text with fmt.Sprintf; a value like `%' OR '1'='1` or a stacked statement changes the query, so any API key holder can read or alter every table. The length check in the service is not sanitization. Pass q as a bind parameter (`kind LIKE '%' || $2 || '%'`) and escape LIKE wildcards."
+    }
+  ],
+  "comments": [
+    {
+      "id": 6101,
+      "path": "go/internal/httpapi/server.go",
+      "line": 62,
+      "author": "fixture-omar",
+      "authorIsBot": false,
+      "body": "Keep the limit parsing identical between list and search. We have had the two drift apart before.",
+      "createdAt": "2026-10-21T09:14:52Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-lena",
+      "name": "fixture-lena",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "go/internal/jobs/store.go": [
+      {
+        "login": "fixture-omar",
+        "name": "fixture-omar",
+        "commits": 9
+      }
+    ],
+    "go/internal/httpapi/server.go": [
+      {
+        "login": "fixture-omar",
+        "name": "fixture-omar",
+        "commits": 7
+      }
+    ]
+  }
+}

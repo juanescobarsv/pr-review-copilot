@@ -1,5 +1,7 @@
 {
   "id": "bulk-price-update",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 10,

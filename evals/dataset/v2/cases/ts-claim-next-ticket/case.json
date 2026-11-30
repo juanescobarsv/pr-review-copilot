@@ -1,0 +1,46 @@
+{
+  "id": "ts-claim-next-ticket",
+  "category": "concurrency",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1003,
+    "title": "Let agents claim the next ticket from the queue",
+    "body": "Adds `POST /queue/claim`: the calling agent gets the next unassigned open ticket (urgent first, then oldest) and `GET /queue/mine` lists their assigned tickets.\n\nThe select and the update run in one transaction so the claim is atomic.",
+    "author": "fixture-lena",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/claim-next",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "claim-race",
+      "path": "ts/src/tickets/queue.ts",
+      "startLine": 19,
+      "endLine": 31,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "Two agents can select the same ticket: a plain SELECT in READ COMMITTED takes no lock, and the UPDATE has no `assignee_id IS NULL` guard, so both updates succeed and the last writer wins while both agents believe they claimed it. Use SELECT ... FOR UPDATE SKIP LOCKED or one conditional UPDATE ... RETURNING."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-lena",
+      "name": "Fixture Lena",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

@@ -24,6 +24,8 @@ const total = z.number().int().nonnegative();
 /** `evals/dataset/<version>/dataset.json`: expected totals and the ordered list of cases. */
 export const DatasetManifest = z.object({
   version: DatasetVersion,
+  /** `heldout` sets are test sets: never used to tune a prompt, and each configuration runs on them once. */
+  role: z.enum(["dev", "heldout"]).default("dev"),
   complete: z.boolean(),
   expected: z.object({
     prs: total,

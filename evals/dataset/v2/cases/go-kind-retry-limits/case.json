@@ -1,0 +1,47 @@
+{
+  "id": "go-kind-retry-limits",
+  "kind": "defect",
+  "category": "correctness",
+  "language": "go",
+  "pr": {
+    "number": 3007,
+    "title": "Per-kind attempt limits for non-idempotent jobs",
+    "body": "The email provider charges per message and does not deduplicate, so `email.send` jobs must run at most once even though clients may set a higher `max_attempts`.\n\n- `Service.WithKindLimits(map[kind]attempts)` overrides `max_attempts` for the listed kinds.\n- `Fail` asks `exhausted(job)` instead of comparing attempts inline; kinds without an entry behave as before.\n- `jobqd` configures `email.send` with a limit of 1 attempt.\n\nTests: other kinds keep their own limit, and a job below its kind limit stays queued.",
+    "author": "fixture-nadia",
+    "labels": [
+      "fix",
+      "reliability"
+    ],
+    "headRef": "fix/email-send-single-attempt",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "kind-limit-off-by-one",
+      "path": "go/internal/jobs/service.go",
+      "startLine": 70,
+      "endLine": 70,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "j.Attempts already counts the run that just failed, so a kind limit of N is exhausted when Attempts >= N (the default path uses >=). With `>` the limit is exceeded by one: `email.send` with a limit of 1 is retried once and the non-idempotent email is sent twice, which is exactly what the PR sets out to prevent. Use `>=`."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-nadia",
+      "name": "fixture-nadia",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

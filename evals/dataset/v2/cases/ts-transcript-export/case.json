@@ -1,0 +1,57 @@
+{
+  "id": "ts-transcript-export",
+  "category": "security",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1002,
+    "title": "Export a ticket as a text transcript",
+    "body": "Adds `GET /tickets/:id/transcript` so a requester can forward the full conversation and an agent can attach it to an escalation.\n\nThe transcript is plain text: title, header lines, ticket body, then every note in order.",
+    "author": "fixture-marco",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/ticket-transcript",
+    "baseRef": "main",
+    "commits": 1
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "transcript-no-access-check",
+      "path": "ts/src/export/transcript.ts",
+      "startLine": 34,
+      "endLine": 35,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "The ticket is loaded straight from the repository and never checked with canViewTicket or TicketService.get, so any signed-in user can export any ticket by guessing or enumerating its id (IDOR). The actor argument is unused."
+    },
+    {
+      "id": "transcript-internal-notes",
+      "path": "ts/src/export/transcript.ts",
+      "startLine": 36,
+      "endLine": 36,
+      "severity": "major",
+      "categories": [
+        "security"
+      ],
+      "description": "includeInternal is hard-coded to true, so requesters receive internal agent notes. It must be isStaff(actor)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-marco",
+      "name": "Fixture Marco",
+      "commits": 1
+    }
+  ],
+  "pathAuthors": {}
+}

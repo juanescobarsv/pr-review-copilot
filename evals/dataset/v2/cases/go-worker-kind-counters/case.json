@@ -1,0 +1,47 @@
+{
+  "id": "go-worker-kind-counters",
+  "kind": "defect",
+  "category": "concurrency",
+  "language": "go",
+  "pr": {
+    "number": 3003,
+    "title": "Count finished jobs per kind and expose them on GET /stats",
+    "body": "On-call wants to know which kinds are failing right now without querying Postgres.\n\n- The worker pool keeps `succeeded` and `failed` counters per job kind, in memory, reset on restart.\n- `GET /stats` (API key required) returns them as `{\"succeeded\": {...}, \"failed\": {...}}`.\n- `httpapi.New` takes a `StatsFunc` so the API package does not import the worker package.\n\nTest: runs a one-worker pool over three jobs and checks the counters after shutdown.",
+    "author": "fixture-priya",
+    "labels": [
+      "feature",
+      "observability"
+    ],
+    "headRef": "feat/worker-stats",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "stats-concurrent-map-writes",
+      "path": "go/internal/worker/worker.go",
+      "startLine": 113,
+      "endLine": 116,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "record runs on every worker goroutine (WORKERS defaults to 4) and increments plain maps with no lock. Concurrent map writes make the Go runtime abort the whole process with 'fatal error: concurrent map writes', and Stats hands the live maps to the HTTP handler, which JSON-encodes them while workers keep writing. Guard the maps with a sync.Mutex (and return a copy from Stats) or use per-kind atomic counters."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-priya",
+      "name": "fixture-priya",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

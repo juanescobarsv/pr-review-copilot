@@ -1,5 +1,7 @@
 {
   "id": "order-service-logger",
+  "category": "clean",
+  "language": "typescript",
   "kind": "clean",
   "pr": {
     "number": 25,

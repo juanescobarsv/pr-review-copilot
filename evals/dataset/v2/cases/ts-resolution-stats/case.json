@@ -1,0 +1,46 @@
+{
+  "id": "ts-resolution-stats",
+  "category": "correctness",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1007,
+    "title": "Resolution time report (average and median)",
+    "body": "Adds `GET /reports/resolution?days=30` for staff: how many tickets were resolved in the window and the average and median minutes from creation to resolution.",
+    "author": "fixture-omar",
+    "labels": [
+      "reporting"
+    ],
+    "headRef": "feat/resolution-report",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "median-default-sort",
+      "path": "ts/src/reports/resolution.ts",
+      "startLine": 18,
+      "endLine": 18,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "Array.prototype.sort() without a comparator sorts numbers as strings (10 before 9, 100 before 20), so the middle element is wrong for any data with different digit counts and the reported median is wrong. Use sort((a, b) => a - b)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-omar",
+      "name": "Fixture Omar",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

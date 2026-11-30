@@ -1,0 +1,47 @@
+{
+  "id": "go-job-export",
+  "kind": "defect",
+  "category": "performance",
+  "language": "go",
+  "pr": {
+    "number": 3006,
+    "title": "Add GET /jobs/export for the nightly billing dump",
+    "body": "Billing wants every job of a queue as one file each night (`kind`, `attempts`, `created_at`).\n\n- `GET /jobs/export?queue=<queue>` responds with newline-delimited JSON, one job per line, ordered by id.\n- The handler encodes line by line instead of building one big JSON array.\n- Needs the API key like the other `/jobs` routes.\n\nThe billing job calls it once a night for the `payments` queue.",
+    "author": "fixture-diego",
+    "labels": [
+      "feature",
+      "api"
+    ],
+    "headRef": "feat/job-export",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "export-unbounded-load",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 160,
+      "endLine": 172,
+      "severity": "major",
+      "categories": [
+        "performance"
+      ],
+      "description": "ExportQueue has no LIMIT and appends every row of the queue to one slice before the handler writes anything, so the line-by-line encoding in the handler does not bound memory: a queue with millions of finished jobs (the billing queue grows every day) loads all of them, including their payloads, into the process and can OOM the API and the workers sharing it. Stream rows from the cursor to the response (pass a callback or io.Writer to the store) or page by id."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-diego",
+      "name": "fixture-diego",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

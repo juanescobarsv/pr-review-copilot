@@ -1,5 +1,7 @@
 {
   "id": "order-refunds",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 15,

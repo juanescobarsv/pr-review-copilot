@@ -1,0 +1,46 @@
+{
+  "id": "py-shared-connection",
+  "kind": "defect",
+  "category": "concurrency",
+  "language": "python",
+  "pr": {
+    "number": 2004,
+    "title": "Reuse one SQLite connection instead of connecting per request",
+    "body": "Profiling showed `connect()` (open, two PRAGMAs, WAL check) at about a third of the time of the cheap GET routes.\n\n- `db.shared_connection()` opens one process-wide connection on first use (guarded by a lock) and `close_shared()` closes it on shutdown.\n- `get_conn` hands that connection to every request and no longer closes it.\n- Test fixtures reset the shared connection between tests.\n\nNo behaviour change intended.",
+    "author": "fixture-noor",
+    "labels": [
+      "performance"
+    ],
+    "headRef": "perf/shared-connection",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "shared-connection-interleaved-transactions",
+      "path": "py/app/main.py",
+      "startLine": 34,
+      "endLine": 35,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "The connection is created under a lock, but it is then used by every request thread at once (check_same_thread is off). sqlite3 transactions belong to the connection, so concurrent requests interleave inside one BEGIN IMMEDIATE: a second BEGIN fails with 'cannot start a transaction within a transaction', and one request's COMMIT or ROLLBACK commits or discards another request's half-finished writes. Keep one connection per request (or a pool with one owner at a time)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-noor",
+      "name": "Fixture Noor",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

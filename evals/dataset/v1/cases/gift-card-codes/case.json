@@ -1,5 +1,7 @@
 {
   "id": "gift-card-codes",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 20,

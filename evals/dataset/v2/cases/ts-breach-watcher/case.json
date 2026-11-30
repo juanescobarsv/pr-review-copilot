@@ -1,0 +1,47 @@
+{
+  "id": "ts-breach-watcher",
+  "category": "concurrency",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1004,
+    "title": "Watch open tickets for SLA breaches",
+    "body": "Adds `sla_policies` (minutes to resolve per priority) and a `BreachWatcher` that schedules one timer per ticket and calls `onBreach` if the ticket is still unresolved at the deadline.\n\n`watch` is idempotent per ticket (a second call is a no-op), so both event handlers can call it. `unwatch` runs when a ticket is resolved.",
+    "author": "fixture-noor",
+    "labels": [
+      "feature",
+      "sla"
+    ],
+    "headRef": "feat/sla-breach-watcher",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "watch-check-then-act",
+      "path": "ts/src/sla/watcher.ts",
+      "startLine": 33,
+      "endLine": 43,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "The has() check and the set() are separated by an await (policyFor), so two concurrent watch() calls for one ticket both pass the check and both create a timer; the second set() overwrites the first handle, which can then never be cleared by unwatch() or stop(). The breach handler fires twice and a resolved ticket still alerts. Register a placeholder (or an in-flight promise) before awaiting."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-noor",
+      "name": "Fixture Noor",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

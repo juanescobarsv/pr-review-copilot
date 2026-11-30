@@ -1,5 +1,7 @@
 {
   "id": "order-history-items",
+  "category": "performance",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 11,

@@ -1,0 +1,35 @@
+{
+  "id": "go-job-list-sorting",
+  "kind": "clean",
+  "category": "clean",
+  "language": "go",
+  "pr": {
+    "number": 3012,
+    "title": "Let GET /jobs sort by run_at, created_at or attempts",
+    "body": "Ops asked to see the longest-delayed and most-retried jobs first.\n\n- `GET /jobs?sort=<id|run_at|created_at|attempts>&order=<asc|desc>`; the defaults stay `id` and `desc`, so existing clients see no change.\n- Postgres cannot bind a column name, so `ListFilter.OrderBy` maps the public key through a fixed allowlist and only the mapped column name is added to the SQL. Unknown keys are a 422.\n- Ties are broken by `id` so paging stays stable.\n\nTests check the generated clause for known keys, that hostile keys are rejected, and the 400 for a bad `order`.",
+    "author": "fixture-diego",
+    "labels": [
+      "feature",
+      "api"
+    ],
+    "headRef": "feat/sortable-job-list",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-diego",
+      "name": "fixture-diego",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

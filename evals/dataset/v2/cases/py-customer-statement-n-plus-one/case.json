@@ -1,0 +1,46 @@
+{
+  "id": "py-customer-statement-n-plus-one",
+  "kind": "defect",
+  "category": "performance",
+  "language": "python",
+  "pr": {
+    "number": 2005,
+    "title": "Customer statement endpoint",
+    "body": "Account managers want one call that shows a customer's recent invoices, what was paid and what is still owed.\n\n- `GET /customers/{id}/statement?limit=` returns the customer, the open balance across the returned invoices and one entry per invoice with its lines.\n- `limit` follows the same default (25) and cap (100) as the invoice list.\n- Void invoices and paid invoices contribute 0 to the open balance.",
+    "author": "fixture-maya",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/customer-statement",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "statement-per-invoice-queries",
+      "path": "py/app/statements.py",
+      "startLine": 23,
+      "endLine": 25,
+      "severity": "major",
+      "categories": [
+        "performance"
+      ],
+      "description": "Each invoice in the loop triggers two more queries (lines_for and amount_paid), so a statement with the maximum 100 invoices runs 201 queries per request. Fetch the lines with one `WHERE invoice_id IN (...)` query and the paid totals with one grouped SUM, then join in Python."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-maya",
+      "name": "Fixture Maya",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

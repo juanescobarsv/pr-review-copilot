@@ -1,0 +1,46 @@
+{
+  "id": "ts-ticket-summaries",
+  "category": "performance",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1005,
+    "title": "Ticket list with note counts and last activity",
+    "body": "The ticket list in the new inbox view needs a note count and the time of the last note per row.\n\nAdds `GET /tickets/summaries?page=&pageSize=` (default page size 50, max 100) that returns one summary per ticket on the page.",
+    "author": "fixture-sam",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/ticket-summaries",
+    "baseRef": "main",
+    "commits": 1
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "summary-n-plus-one",
+      "path": "ts/src/tickets/summary.ts",
+      "startLine": 25,
+      "endLine": 27,
+      "severity": "major",
+      "categories": [
+        "performance"
+      ],
+      "description": "One listByTicket query per ticket on the page (up to 100 queries per request), and each loads every note body only to take a count and the last timestamp. Aggregate in one grouped query (COUNT and MAX(created_at) with ticket_id = ANY($1))."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-sam",
+      "name": "Fixture Sam",
+      "commits": 1
+    }
+  ],
+  "pathAuthors": {}
+}

@@ -1,0 +1,46 @@
+{
+  "id": "ts-ticket-bulk-import",
+  "category": "error-handling",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1009,
+    "title": "Bulk import of tickets from the old helpdesk",
+    "body": "One-off admin endpoint used for the migration. `POST /admin/import/tickets` takes up to 500 exported rows, inserts them one by one with the original requester and returns how many were imported.",
+    "author": "fixture-rosa",
+    "labels": [
+      "migration"
+    ],
+    "headRef": "feat/bulk-import",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "import-swallowed-failures",
+      "path": "ts/src/tickets/import.ts",
+      "startLine": 45,
+      "endLine": 49,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "Insert failures are silently swallowed and the response reports imported: rows.length, ignoring the imported counter, so a migration that lost rows (bad requester, constraint violation) looks fully successful and nothing is logged or returned about which rows failed."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-rosa",
+      "name": "Fixture Rosa",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

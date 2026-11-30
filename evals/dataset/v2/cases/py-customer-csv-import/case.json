@@ -1,0 +1,46 @@
+{
+  "id": "py-customer-csv-import",
+  "kind": "defect",
+  "category": "error-handling",
+  "language": "python",
+  "pr": {
+    "number": 2010,
+    "title": "Bulk customer import from CSV",
+    "body": "Onboarding migrates customers from the old system as a CSV.\n\n- `POST /customers/import` takes `{\"csv\": \"email,name\\n...\"}` and returns `{imported, duplicates}`.\n- Emails that already exist are counted as duplicates and left untouched. Fully blank rows are ignored.\n- Rows are created one by one through `create_customer`, so a bad row does not stop the rest of the file.",
+    "author": "fixture-noor",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/customer-import",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "import-swallows-row-errors",
+      "path": "py/app/imports.py",
+      "startLine": 27,
+      "endLine": 28,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "`except Exception: continue` drops every row that fails for any reason other than a duplicate (a locked or full database, a CSV without the expected columns) without counting or logging it. The route still answers 200 with a plausible `imported` count, so a migration can silently lose customers. Count and report failed rows (with their line numbers) and only catch the errors that mean 'skip this row'."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-noor",
+      "name": "Fixture Noor",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

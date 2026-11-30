@@ -1,0 +1,47 @@
+{
+  "id": "py-customer-credit-race",
+  "kind": "defect",
+  "category": "concurrency",
+  "language": "python",
+  "pr": {
+    "number": 2003,
+    "title": "Prepaid customer credit and apply-to-invoice endpoint",
+    "body": "Support asked for prepaid credit that can pay down invoices.\n\n- `POST /customers/{id}/credit` tops up the balance (`customers.credit_cents`, already in the schema).\n- `POST /invoices/{id}/apply-credit` records a `credit` payment on the invoice and takes the same amount off the balance. A repeat with the same `reference` is idempotent through `record_payment`.\n- The balance cannot go below zero (`InsufficientCredit` -> 409).",
+    "author": "fixture-ravi",
+    "labels": [
+      "feature",
+      "payments"
+    ],
+    "headRef": "feat/customer-credit",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "credit-read-modify-write",
+      "path": "py/app/credits.py",
+      "startLine": 45,
+      "endLine": 52,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "apply_credit reads the balance outside any transaction, checks it, records the payment in its own transaction and then writes back `balance - amount` as an absolute value. Two concurrent requests (the API runs sync routes on worker threads) can both pass the check against the same balance and the second write overwrites the first, so more credit is spent than the customer has and the balance ends too high. Do the check and the decrement in one transaction (UPDATE ... SET credit_cents = credit_cents - ? WHERE id = ? AND credit_cents >= ?), together with the payment insert."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-ravi",
+      "name": "Fixture Ravi",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

@@ -1,0 +1,47 @@
+{
+  "id": "py-invoice-discount-tax",
+  "kind": "defect",
+  "category": "correctness",
+  "language": "python",
+  "pr": {
+    "number": 2007,
+    "title": "Percentage discount on invoice creation",
+    "body": "Sales sells annual plans with a negotiated percentage off.\n\n- `POST /invoices` accepts `discount_percent` (0-100, default 0).\n- The stored `subtotal_cents` is the net amount after the discount, so `total = subtotal + tax` still holds. The discount is not stored separately yet.\n- New `money.apply_percent` rounds half up, like `tax_for`.",
+    "author": "fixture-dina",
+    "labels": [
+      "feature",
+      "billing"
+    ],
+    "headRef": "feat/invoice-discount",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "discount-tax-on-gross",
+      "path": "py/app/invoices.py",
+      "startLine": 48,
+      "endLine": 48,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "Tax is computed on the gross amount, not on the discounted subtotal, so a discounted invoice is overcharged (10% off 80.00 still taxes 80.00; at 100% off the invoice total is the full tax). The tax base must be the net subtotal: tax_for(subtotal, ...)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-dina",
+      "name": "Fixture Dina",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

@@ -1,0 +1,47 @@
+{
+  "id": "go-dead-letter-report",
+  "kind": "defect",
+  "category": "error-handling",
+  "language": "go",
+  "pr": {
+    "number": 3010,
+    "title": "Add GET /jobs/dead for the daily failure digest",
+    "body": "The support digest email needs the jobs that were buried in the last day.\n\n- `GET /jobs/dead?queue=<queue>&since=<rfc3339>` lists dead jobs of a queue updated since then (default: the last 24 hours), newest first, at most 200.\n- The response includes `count` so the digest can print \"N jobs failed permanently\".\n- Same API key rules as the other `/jobs` routes.\n\nTest: two jobs are killed through the service and both show up in the report.",
+    "author": "fixture-lena",
+    "labels": [
+      "feature",
+      "ops"
+    ],
+    "headRef": "feat/dead-letter-report",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "dead-report-partial-results",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 174,
+      "endLine": 178,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "A row that fails to scan is silently skipped, and rows.Err() is never checked after the loop. If the connection drops or the context is cancelled mid-iteration, rows.Next() returns false and the function returns a truncated list with a nil error, so the handler reports a smaller `count` as if it were complete and the digest under-reports failures. Return the scan error and check `rows.Err()` before returning, like List does."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-lena",
+      "name": "fixture-lena",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

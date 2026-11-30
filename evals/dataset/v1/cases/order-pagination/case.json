@@ -1,5 +1,7 @@
 {
   "id": "order-pagination",
+  "category": "correctness",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 13,

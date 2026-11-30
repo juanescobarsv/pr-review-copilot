@@ -1,5 +1,7 @@
 {
   "id": "request-body-validation",
+  "category": "clean",
+  "language": "typescript",
   "kind": "clean",
   "pr": {
     "number": 26,

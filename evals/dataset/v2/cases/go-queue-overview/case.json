@@ -1,0 +1,47 @@
+{
+  "id": "go-queue-overview",
+  "kind": "defect",
+  "category": "performance",
+  "language": "go",
+  "pr": {
+    "number": 3005,
+    "title": "Add GET /queues with per-status job counts",
+    "body": "The dashboard needs a one-glance view of every queue.\n\n- `GET /queues` returns `{\"queues\": [{\"queue\": \"default\", \"counts\": {\"queued\": 12, \"running\": 3, ...}}]}`.\n- Every status is present for every queue, including zeros.\n- `QueueStats` and the list of statuses live in `jobs/job.go`.\n\nTest uses the in-memory store and checks the JSON for two queues.",
+    "author": "fixture-diego",
+    "labels": [
+      "feature",
+      "api"
+    ],
+    "headRef": "feat/queue-overview",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "overview-n-plus-one",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 166,
+      "endLine": 170,
+      "severity": "major",
+      "categories": [
+        "performance"
+      ],
+      "description": "One COUNT query runs for every (queue, status) pair, on top of the query that lists the queues: 5 statuses x N queues + 1 round trips per request, each scanning the jobs table index. The dashboard polls this endpoint, so load grows with the number of queues. Use a single `SELECT queue, status, count(*) FROM jobs GROUP BY queue, status` and fold the rows into QueueStats."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-diego",
+      "name": "fixture-diego",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

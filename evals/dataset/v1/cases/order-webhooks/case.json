@@ -1,5 +1,7 @@
 {
   "id": "order-webhooks",
+  "category": "error-handling",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 18,

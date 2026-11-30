@@ -1,5 +1,7 @@
 {
   "id": "order-tracking-status",
+  "category": "correctness",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 21,

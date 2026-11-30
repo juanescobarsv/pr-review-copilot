@@ -1,0 +1,67 @@
+{
+  "id": "ts-attachment-files",
+  "category": "security",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1001,
+    "title": "Attach files to tickets",
+    "body": "Requesters and agents can attach files to a ticket.\n\n- `POST /tickets/:id/attachments` stores the file under `UPLOAD_DIR/<ticketId>/<filename>` (5 MB max).\n- `GET /tickets/:id/attachments` lists the file names.\n- `GET /tickets/:id/attachments/:filename` returns the file as base64.\n\nVirus scanning and S3 storage come later.",
+    "author": "fixture-priya",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/ticket-attachments",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "att-upload-path",
+      "path": "ts/src/attachments/service.ts",
+      "startLine": 24,
+      "endLine": 26,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "The client-supplied filename is joined into the upload path unchecked, so a name like ../../etc/cron.d/x writes outside the ticket directory (arbitrary file write). Reduce it to a basename or store under a generated name."
+    },
+    {
+      "id": "att-download-path",
+      "path": "ts/src/attachments/service.ts",
+      "startLine": 42,
+      "endLine": 42,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "The :filename path parameter is URL-decoded by the router and joined into the path, so ..%2F..%2F..%2Fetc%2Fpasswd reads any file the process can read (path traversal). Resolve and check that the result stays inside the ticket directory."
+    }
+  ],
+  "comments": [
+    {
+      "id": 7101,
+      "path": "ts/src/tickets/service.ts",
+      "line": 51,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "Good that attachments go through get() first, that keeps other requesters out of a ticket.",
+      "createdAt": "2026-06-08T14:02:11Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-priya",
+      "name": "Fixture Priya",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

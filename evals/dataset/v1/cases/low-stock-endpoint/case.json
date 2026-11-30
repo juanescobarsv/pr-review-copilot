@@ -1,5 +1,7 @@
 {
   "id": "low-stock-endpoint",
+  "category": "clean",
+  "language": "typescript",
   "kind": "clean",
   "pr": {
     "number": 24,

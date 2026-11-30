@@ -1,0 +1,47 @@
+{
+  "id": "go-requeue-dead-jobs",
+  "kind": "defect",
+  "category": "error-handling",
+  "language": "go",
+  "pr": {
+    "number": 3009,
+    "title": "Requeue dead jobs from the API",
+    "body": "After an outage on the provider side we had to fix hundreds of dead jobs by hand in psql.\n\n- `POST /jobs/requeue` with `{\"ids\": [1, 2, 3]}` (1 to 100 ids) gives each dead job a fresh set of attempts and queues it to run now.\n- The response is `{\"requeued\": <n>}`.\n- Jobs that are not dead are left alone.\n\nThe test kills a one-attempt job, requeues it through the API and checks its status.",
+    "author": "fixture-diego",
+    "labels": [
+      "feature",
+      "ops"
+    ],
+    "headRef": "feat/requeue-dead-jobs",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "requeue-ignores-exec-errors",
+      "path": "go/internal/jobs/store.go",
+      "startLine": 161,
+      "endLine": 164,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "The result and error of every UPDATE are discarded and n is incremented unconditionally, so the endpoint answers 200 with `requeued: <len(ids)>` even when the database is down, a statement fails, or the job was not dead (0 rows affected). Operators are told hundreds of jobs were rescued while none were. Check the error, use RowsAffected to count, and return the error (or do it as one `UPDATE ... WHERE id = ANY($1) AND status = 'dead'`)."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-diego",
+      "name": "fixture-diego",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

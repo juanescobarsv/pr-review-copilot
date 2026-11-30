@@ -1,0 +1,57 @@
+{
+  "id": "ts-note-watchers",
+  "category": "error-handling",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1010,
+    "title": "Email watchers when a public reply is added",
+    "body": "Adds `ticket_watchers` and emails every watcher (except the author) when a public note is added. Internal notes never notify. Mail goes through a small HTTP mailer with a 5 second timeout.",
+    "author": "fixture-diego",
+    "labels": [
+      "feature",
+      "notifications"
+    ],
+    "headRef": "feat/watcher-emails",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "notify-fails-the-request",
+      "path": "ts/src/notes/service.ts",
+      "startLine": 35,
+      "endLine": 38,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "The note is already committed when the emails are sent, but a failure in emailsFor or in any single mailer.send (Promise.all rejects on the first error) makes add() throw, so the client gets a 500 for a note that was saved and retries, creating duplicate notes; the other watchers may also never be notified. Notifications must be isolated (allSettled, log failures) or moved to a queue."
+    }
+  ],
+  "comments": [
+    {
+      "id": 7110,
+      "path": "ts/src/notes/service.ts",
+      "line": 20,
+      "author": "fixture-alice",
+      "authorIsBot": false,
+      "body": "Replying should stay fast for the agent. Keep the mail call out of the critical path if you can.",
+      "createdAt": "2026-06-12T09:41:30Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-diego",
+      "name": "Fixture Diego",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

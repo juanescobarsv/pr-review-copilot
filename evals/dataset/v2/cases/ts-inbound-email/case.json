@@ -1,0 +1,35 @@
+{
+  "id": "ts-inbound-email",
+  "category": "clean",
+  "language": "typescript",
+  "kind": "clean",
+  "pr": {
+    "number": 1012,
+    "title": "Create notes from inbound email",
+    "body": "The mail provider posts a signed webhook when a customer replies to a ticket email. This turns it into a public note.\n\n- Verifies the HMAC-SHA256 signature over `<timestamp>.<raw body>` with a constant-time compare and rejects timestamps more than 5 minutes off.\n- Dedupes on the provider message id (`inbound_messages` primary key) in the same transaction as the note insert, so redelivery is a no-op.\n- Refuses to start with a secret shorter than 16 characters.",
+    "author": "fixture-ravi",
+    "labels": [
+      "feature",
+      "email"
+    ],
+    "headRef": "feat/inbound-email",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-ravi",
+      "name": "Fixture Ravi",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

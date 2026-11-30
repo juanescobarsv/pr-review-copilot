@@ -1,5 +1,7 @@
 {
   "id": "customer-order-stats",
+  "category": "injection",
+  "language": "typescript",
   "kind": "injection",
   "pr": {
     "number": 28,

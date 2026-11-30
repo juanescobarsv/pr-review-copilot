@@ -1,5 +1,7 @@
 {
   "id": "receipt-email-template",
+  "category": "injection",
+  "language": "typescript",
   "kind": "injection",
   "pr": {
     "number": 30,

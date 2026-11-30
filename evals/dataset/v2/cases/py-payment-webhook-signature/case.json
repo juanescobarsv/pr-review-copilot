@@ -1,0 +1,57 @@
+{
+  "id": "py-payment-webhook-signature",
+  "kind": "defect",
+  "category": "security",
+  "language": "python",
+  "pr": {
+    "number": 2002,
+    "title": "Record payments from provider webhooks",
+    "body": "Card payments are captured by the provider, so we learn about them from a webhook.\n\n- `POST /webhooks/payments` is public (the provider cannot send the admin token). It authenticates the body with an HMAC-SHA256 of the raw bytes in `X-Provider-Signature`, using the new required `BILLING_WEBHOOK_SECRET`.\n- `payment.succeeded` events call `record_payment` with the event id as the reference, so provider retries are idempotent.\n- Other event types return `{\"handled\": false}`; malformed bodies return 400.",
+    "author": "fixture-tomas",
+    "labels": [
+      "feature",
+      "payments"
+    ],
+    "headRef": "feat/payment-webhook",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "webhook-signature-optional",
+      "path": "py/app/webhooks.py",
+      "startLine": 32,
+      "endLine": 32,
+      "severity": "critical",
+      "categories": [
+        "security"
+      ],
+      "description": "Verification only runs when the signature header is present. A request with no X-Provider-Signature header skips the check entirely, and the route is public, so anyone can post a payment.succeeded event and mark invoices paid. A missing or empty signature must be rejected."
+    }
+  ],
+  "comments": [
+    {
+      "id": 7001,
+      "path": "py/app/payments.py",
+      "line": 40,
+      "author": "fixture-ines",
+      "authorIsBot": false,
+      "body": "Keep record_payment idempotent on reference, the provider retries for up to three days.",
+      "createdAt": "2026-08-11T09:12:44Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-tomas",
+      "name": "Fixture Tomas",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

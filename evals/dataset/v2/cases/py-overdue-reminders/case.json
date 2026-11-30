@@ -1,0 +1,44 @@
+{
+  "id": "py-overdue-reminders",
+  "kind": "clean",
+  "category": "clean",
+  "language": "python",
+  "pr": {
+    "number": 2012,
+    "title": "Weekly reminder emails for overdue invoices",
+    "body": "Collections asked for automatic reminders.\n\n- `POST /reminders/run` (admin token) emails the customer for each open invoice past its due date that has had no reminder in the last 7 days, at most 200 per run. The scheduler calls it once a day.\n- A sent reminder is recorded in the new `reminders` table. A failed send is logged and not recorded, so the next run retries it and the rest of the batch still goes out.\n- Mail goes through the local MTA (`BILLING_SMTP_HOST`/`PORT`, default localhost:25) with a 10s timeout.",
+    "author": "fixture-dina",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/overdue-reminders",
+    "baseRef": "main",
+    "commits": 3
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [
+    {
+      "id": 7003,
+      "path": "py/app/schema.sql",
+      "line": 40,
+      "author": "fixture-ines",
+      "authorIsBot": false,
+      "body": "Please add the table with IF NOT EXISTS like the others, existing databases get no migration step.",
+      "createdAt": "2026-10-02T08:41:10Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-dina",
+      "name": "Fixture Dina",
+      "commits": 3
+    }
+  ],
+  "pathAuthors": {}
+}

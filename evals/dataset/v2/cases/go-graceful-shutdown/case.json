@@ -1,0 +1,45 @@
+{
+  "id": "go-graceful-shutdown",
+  "kind": "clean",
+  "category": "clean",
+  "language": "go",
+  "pr": {
+    "number": 3011,
+    "title": "Shut jobqd down gracefully on SIGTERM",
+    "body": "Every deploy sends SIGTERM. Today the process dies on the spot: in-flight HTTP requests are cut and jobs that were mid-run stay `running`.\n\n- `run` now listens for SIGINT/SIGTERM with `signal.NotifyContext`.\n- On a signal the HTTP server stops accepting work and drains for up to 15 seconds, then `run` waits for the worker pool.\n- The pool already records each job outcome on a context that survives cancellation, so a job that finishes during shutdown is completed or retried normally.\n- Handlers receive the cancelled context and are expected to return; the process manager's kill timeout stays the backstop for one that does not.\n- If `ListenAndServe` fails on its own (port in use), the pool is stopped and the error is returned.\n\nTests cover the pool: it records an in-flight job after cancellation and stops when idle.",
+    "author": "fixture-nadia",
+    "labels": [
+      "fix",
+      "reliability"
+    ],
+    "headRef": "fix/graceful-shutdown",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [
+    {
+      "id": 6111,
+      "path": "go/cmd/jobqd/main.go",
+      "line": 52,
+      "author": "fixture-omar",
+      "authorIsBot": false,
+      "body": "Deploys kill the pod with SIGTERM and a 30s grace period. Whatever you pick for the drain has to stay below that.",
+      "createdAt": "2026-11-09T14:40:03Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-nadia",
+      "name": "fixture-nadia",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

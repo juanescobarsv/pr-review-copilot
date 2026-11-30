@@ -1,5 +1,7 @@
 {
   "id": "product-search",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 19,

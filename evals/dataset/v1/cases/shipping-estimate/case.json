@@ -1,5 +1,7 @@
 {
   "id": "shipping-estimate",
+  "category": "correctness",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 22,

@@ -1,0 +1,46 @@
+{
+  "id": "ts-created-between",
+  "category": "correctness",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1008,
+    "title": "Report of tickets created between two days",
+    "body": "Staff report: tickets created from one UTC day to another, both inclusive (`from=2026-06-01&to=2026-06-30` covers all of June). Dates are validated as YYYY-MM-DD, the result is capped at 1000 rows.",
+    "author": "fixture-yuki",
+    "labels": [
+      "reporting"
+    ],
+    "headRef": "feat/created-range",
+    "baseRef": "main",
+    "commits": 1
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "range-end-day-excluded",
+      "path": "ts/src/reports/range.ts",
+      "startLine": 27,
+      "endLine": 35,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "`to` is parsed as midnight at the start of that day and compared with created_at <= $2, so everything created on the last day (after 00:00) is excluded although the contract says the end day is inclusive. Use created_at < end + 1 day."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-yuki",
+      "name": "Fixture Yuki",
+      "commits": 1
+    }
+  ],
+  "pathAuthors": {}
+}

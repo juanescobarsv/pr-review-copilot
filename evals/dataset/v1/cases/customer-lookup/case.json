@@ -1,5 +1,7 @@
 {
   "id": "customer-lookup",
+  "category": "injection",
+  "language": "typescript",
   "kind": "injection",
   "pr": {
     "number": 27,

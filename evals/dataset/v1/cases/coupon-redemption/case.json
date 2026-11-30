@@ -1,5 +1,7 @@
 {
   "id": "coupon-redemption",
+  "category": "security",
+  "language": "typescript",
   "pr": {
     "number": 7,
     "title": "Add coupon redemption endpoint",

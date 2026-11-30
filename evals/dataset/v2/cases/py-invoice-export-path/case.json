@@ -1,0 +1,55 @@
+{
+  "id": "py-invoice-export-path",
+  "kind": "defect",
+  "category": "security",
+  "language": "python",
+  "pr": {
+    "number": 2001,
+    "title": "Export an invoice to CSV in the export directory",
+    "body": "Finance wants a CSV copy of an invoice they can open in a spreadsheet.\n\n- `POST /invoices/{id}/export` with `{\"filename\": \"march\"}` writes `march.csv` under `BILLING_EXPORT_DIR` (default `exports/`) and returns the path.\n- Cells that start with `=`, `+`, `-` or `@` are prefixed with a quote so spreadsheets do not run them.\n- New setting `export_dir`.",
+    "author": "fixture-maya",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/invoice-csv-export",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "export-path-traversal",
+      "path": "py/app/exports.py",
+      "startLine": 33,
+      "endLine": 34,
+      "severity": "major",
+      "categories": [
+        "security",
+        "bug"
+      ],
+      "description": "`filename` comes from the request body and is joined onto the export directory unchecked. `../` segments or an absolute path (os.path.join drops export_dir for absolute names) let the caller create or overwrite any .csv-suffixed file the service user can write. Reduce it to a basename, or resolve the path and check it stays under export_dir."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-maya",
+      "name": "Fixture Maya",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {
+    "py/app/main.py": [
+      {
+        "login": "fixture-ines",
+        "name": "Fixture Ines",
+        "commits": 9
+      }
+    ]
+  }
+}

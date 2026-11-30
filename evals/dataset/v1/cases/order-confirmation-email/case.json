@@ -1,5 +1,7 @@
 {
   "id": "order-confirmation-email",
+  "category": "concurrency",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 9,

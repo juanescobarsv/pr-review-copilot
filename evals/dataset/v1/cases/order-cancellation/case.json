@@ -1,5 +1,7 @@
 {
   "id": "order-cancellation",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 8,

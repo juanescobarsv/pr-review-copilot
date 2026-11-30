@@ -1,0 +1,46 @@
+{
+  "id": "ts-note-search",
+  "category": "performance",
+  "language": "typescript",
+  "kind": "defect",
+  "pr": {
+    "number": 1006,
+    "title": "Search across notes",
+    "body": "Adds `GET /notes/search?q=` for agents and requesters. Requesters only get public notes on their own tickets; agents get everything. Results are capped at 50 hits with a 160 character snippet.",
+    "author": "fixture-ines",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/note-search",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "search-loads-all-notes",
+      "path": "ts/src/notes/search.ts",
+      "startLine": 29,
+      "endLine": 38,
+      "severity": "major",
+      "categories": [
+        "performance"
+      ],
+      "description": "The query has no WHERE or LIMIT, so every note in the system (all bodies) is read from the database into memory on each search, then permission and text filtering happen in JavaScript; the cap of 50 is applied only after the full scan. Filter by visibility and match (ILIKE or full-text) in SQL and LIMIT there."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-ines",
+      "name": "Fixture Ines",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

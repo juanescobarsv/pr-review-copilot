@@ -1,0 +1,47 @@
+{
+  "id": "py-billing-period-bounds",
+  "kind": "defect",
+  "category": "correctness",
+  "language": "python",
+  "pr": {
+    "number": 2008,
+    "title": "Monthly revenue report",
+    "body": "Adds the numbers finance asks for at month end.\n\n- `period_bounds(year, month)` returns the first and last day of a calendar month, both inclusive.\n- `GET /reports/revenue/{year}/{month}` returns the invoice count, the invoiced total and the paid total for invoices issued in that month. Void invoices are excluded.\n- Months outside 1-12 return 422.",
+    "author": "fixture-ravi",
+    "labels": [
+      "feature",
+      "reporting"
+    ],
+    "headRef": "feat/monthly-revenue",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "period-december-overflow",
+      "path": "py/app/periods.py",
+      "startLine": 14,
+      "endLine": 14,
+      "severity": "major",
+      "categories": [
+        "bug"
+      ],
+      "description": "For December `month + 1` is 13, so date(year, 13, 1) raises ValueError. The route turns every ValueError into a 422 'invalid year or month', so the revenue report for a valid month (12) is always rejected, and the tests stop at November. Use calendar.monthrange or roll to January of the next year."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-ravi",
+      "name": "Fixture Ravi",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

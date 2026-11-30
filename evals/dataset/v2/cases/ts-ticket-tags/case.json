@@ -1,0 +1,34 @@
+{
+  "id": "ts-ticket-tags",
+  "category": "clean",
+  "language": "typescript",
+  "kind": "clean",
+  "pr": {
+    "number": 1011,
+    "title": "Tags on tickets",
+    "body": "Agents can tag tickets and find tickets that carry all of a set of tags.\n\n- Migration 002 adds `tickets.tags text[]` with a GIN index.\n- `PUT /tickets/:id/tags` replaces the tags (max 10, a-z 0-9 and dashes, 30 chars).\n- `GET /tickets?tags=a,b` returns tickets that have every tag, newest first, max 100.\n\nTags are validated before they reach SQL and always sent as bound parameters.",
+    "author": "fixture-hana",
+    "labels": [
+      "feature"
+    ],
+    "headRef": "feat/ticket-tags",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-hana",
+      "name": "Fixture Hana",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

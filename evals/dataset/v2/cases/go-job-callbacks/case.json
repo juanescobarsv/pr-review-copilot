@@ -1,0 +1,57 @@
+{
+  "id": "go-job-callbacks",
+  "kind": "defect",
+  "category": "security",
+  "language": "go",
+  "pr": {
+    "number": 3002,
+    "title": "Notify a callback URL when a job succeeds",
+    "body": "Clients currently poll `GET /jobs/{id}` to learn that a job finished.\n\n- Migration 002 adds `callback_url` to `jobs`.\n- `POST /jobs` accepts an optional `callback_url`; it must be an absolute http(s) URL with a host.\n- After a worker records a success it POSTs `{id, kind, status}` to that URL (10 second timeout, errors are logged only).\n\nFailures and dead jobs do not notify yet. That comes with the retry-visibility work.",
+    "author": "fixture-nadia",
+    "labels": [
+      "feature",
+      "worker"
+    ],
+    "headRef": "feat/job-callbacks",
+    "baseRef": "main",
+    "commits": 4
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "callback-ssrf",
+      "path": "go/internal/worker/callback.go",
+      "startLine": 39,
+      "endLine": 39,
+      "severity": "major",
+      "categories": [
+        "security"
+      ],
+      "description": "The worker POSTs to a URL chosen by the API caller. Validation only checks scheme and a non-empty host, so loopback, private (10.x, 192.168.x), link-local (169.254.169.254) and internal service names are accepted, and the default client also follows redirects to them. This is server-side request forgery from inside the network. Restrict callbacks to an allowlist of hosts, or resolve and reject private, loopback and link-local addresses in a custom DialContext and disable redirects."
+    }
+  ],
+  "comments": [
+    {
+      "id": 6201,
+      "path": "go/internal/worker/worker.go",
+      "line": 88,
+      "author": "fixture-omar",
+      "authorIsBot": false,
+      "body": "Notifying from the worker goroutine is fine for now, but keep it best effort. A slow receiver must never hold a worker for long.",
+      "createdAt": "2026-10-28T15:02:11Z"
+    }
+  ],
+  "commitAuthors": [
+    {
+      "login": "fixture-nadia",
+      "name": "fixture-nadia",
+      "commits": 4
+    }
+  ],
+  "pathAuthors": {}
+}

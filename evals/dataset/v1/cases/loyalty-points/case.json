@@ -1,5 +1,7 @@
 {
   "id": "loyalty-points",
+  "category": "correctness",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 16,

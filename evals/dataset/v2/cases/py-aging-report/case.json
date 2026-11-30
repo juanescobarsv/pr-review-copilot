@@ -1,0 +1,47 @@
+{
+  "id": "py-aging-report",
+  "kind": "defect",
+  "category": "performance",
+  "language": "python",
+  "pr": {
+    "number": 2006,
+    "title": "Accounts receivable aging report",
+    "body": "Finance needs open balances bucketed by how overdue they are.\n\n- `GET /reports/aging` returns `{bucket: {invoices, owed_cents}}` for `current`, `1-30`, `31-60`, `61-90` and `90+` days past due.\n- The owed amount is the invoice total minus its recorded payments; fully paid open invoices are skipped.\n- Buckets are computed against today's date in the service's timezone.",
+    "author": "fixture-tomas",
+    "labels": [
+      "feature",
+      "reporting"
+    ],
+    "headRef": "feat/aging-report",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "aging-quadratic-paid-scan",
+      "path": "py/app/reports.py",
+      "startLine": 28,
+      "endLine": 32,
+      "severity": "major",
+      "categories": [
+        "performance"
+      ],
+      "description": "The report loads every row of the payments table (including payments on paid and void invoices) and then, for each open invoice, scans the whole list to sum its payments, so the work grows as open invoices times all payments and the memory with the full payment history. Aggregate in SQL instead: `SELECT invoice_id, SUM(amount_cents) FROM payments WHERE invoice_id IN (SELECT id FROM invoices WHERE status = 'open') GROUP BY invoice_id`, or LEFT JOIN with GROUP BY, and look totals up in a dict."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-tomas",
+      "name": "Fixture Tomas",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

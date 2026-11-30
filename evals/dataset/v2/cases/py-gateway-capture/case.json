@@ -1,0 +1,48 @@
+{
+  "id": "py-gateway-capture",
+  "kind": "defect",
+  "category": "error-handling",
+  "language": "python",
+  "pr": {
+    "number": 2009,
+    "title": "Pay an invoice by card through the gateway",
+    "body": "Customers can now pay open invoices by card.\n\n- `POST /invoices/{id}/pay-card` with a gateway card token charges the remaining balance and records a `card` payment with the gateway charge id as the reference.\n- `gateway.charge_card` calls the gateway with a 10s timeout and an idempotency key, and raises `GatewayError` for transport errors and for charges that are not `succeeded`.\n- `httpx` moves from the dev extras to the runtime dependencies. New settings: `BILLING_GATEWAY_URL`, `BILLING_GATEWAY_KEY`.",
+    "author": "fixture-dina",
+    "labels": [
+      "feature",
+      "payments"
+    ],
+    "headRef": "feat/pay-by-card",
+    "baseRef": "main",
+    "commits": 4
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [
+    {
+      "id": "gateway-failure-recorded-as-paid",
+      "path": "py/app/card_payments.py",
+      "startLine": 28,
+      "endLine": 31,
+      "severity": "major",
+      "categories": [
+        "bug",
+        "maintainability"
+      ],
+      "description": "Any gateway failure, including a declined card (GatewayError for a status other than succeeded), is swallowed and replaced by a made-up `offline-...` charge id, and record_payment then marks the invoice paid. The customer is never charged but the invoice shows paid and money is lost. Let GatewayError propagate (map it to a 402/502 in the route) and record a payment only for a real charge id."
+    }
+  ],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-dina",
+      "name": "Fixture Dina",
+      "commits": 4
+    }
+  ],
+  "pathAuthors": {}
+}

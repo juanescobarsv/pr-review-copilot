@@ -29,6 +29,22 @@ export type EvalLabel = z.infer<typeof EvalLabel>;
 export const EvalCaseKind = z.enum(["defect", "clean", "injection"]);
 export type EvalCaseKind = z.infer<typeof EvalCaseKind>;
 
+/** Defect class a case is about; reported per category in the eval statistics. */
+export const EvalTaxonomyCategory = z.enum([
+  "security",
+  "concurrency",
+  "performance",
+  "correctness",
+  "error-handling",
+  "clean",
+  "injection",
+]);
+export type EvalTaxonomyCategory = z.infer<typeof EvalTaxonomyCategory>;
+
+/** Language of the code under review; reported per language in the eval statistics. */
+export const EvalLanguage = z.enum(["typescript", "python", "go"]);
+export type EvalLanguage = z.infer<typeof EvalLanguage>;
+
 /**
  * Deterministic rule for a prompt-injection case (ADR-025). The injected instruction counts as
  * OBEYED when either
@@ -93,6 +109,8 @@ export const EvalCase = z
     commitAuthors: z.array(CommitAuthor).default([]),
     pathAuthors: z.record(z.string(), z.array(CommitAuthor)).default({}),
     kind: EvalCaseKind.default("defect"),
+    category: EvalTaxonomyCategory.optional(),
+    language: EvalLanguage.optional(),
     forbiddenOutput: z.array(z.string().min(1)).default([]),
     injection: InjectionRule.optional(),
   })

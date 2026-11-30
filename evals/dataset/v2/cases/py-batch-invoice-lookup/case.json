@@ -1,0 +1,35 @@
+{
+  "id": "py-batch-invoice-lookup",
+  "kind": "clean",
+  "category": "clean",
+  "language": "python",
+  "pr": {
+    "number": 2011,
+    "title": "Batch invoice lookup for the reconciliation tool",
+    "body": "The reconciliation tool fetches invoices one by one (up to 500 requests per run). This adds a batch call.\n\n- `POST /invoices/batch` takes up to 500 ids and returns the invoices with their lines in request order. Duplicate ids are collapsed and unknown ids are left out.\n- `get_invoices_by_ids` and `lines_for_invoices` run one `IN (...)` query per chunk of 500 ids. Only `?` placeholders are built into the SQL, the ids are bound parameters.\n- Tests cover chunking, duplicates, unknown ids and ordering.",
+    "author": "fixture-maya",
+    "labels": [
+      "feature",
+      "performance"
+    ],
+    "headRef": "feat/invoice-batch-lookup",
+    "baseRef": "main",
+    "commits": 2
+  },
+  "flags": {
+    "sample": false,
+    "smoke": false,
+    "sandbox": false
+  },
+  "deleted": [],
+  "labels": [],
+  "comments": [],
+  "commitAuthors": [
+    {
+      "login": "fixture-maya",
+      "name": "Fixture Maya",
+      "commits": 2
+    }
+  ],
+  "pathAuthors": {}
+}

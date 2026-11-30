@@ -1,5 +1,7 @@
 {
   "id": "admin-order-export",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 17,

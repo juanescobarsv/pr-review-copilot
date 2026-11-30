@@ -1,5 +1,7 @@
 {
   "id": "shipping-carrier-rates",
+  "category": "security",
+  "language": "typescript",
   "kind": "defect",
   "pr": {
     "number": 14,
