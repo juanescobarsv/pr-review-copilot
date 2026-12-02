@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import { Nav } from "@/components/nav";
+import { DemoBanner } from "@/components/shell/demo-banner";
 import { THEME_INIT_SCRIPT } from "@/components/shell/theme";
 import "./globals.css";
 
@@ -47,6 +49,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Nav />
         </div>
         <div id="content" tabIndex={-1} className="flex min-w-0 flex-col outline-none">
+          <Suspense fallback={null}>
+            <DemoBanner />
+          </Suspense>
           {children}
         </div>
       </body>

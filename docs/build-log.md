@@ -180,3 +180,11 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 - Held-out, one run per model (critic annotating, filter applied offline): Haiku at confidence 70: 70.5% precision, 84.2% recall; Sonnet at 80: 76.7% and 89.5%. Intervals in docs/eval-stats.md; goal met as a point estimate only.
 - Process incident: a PR reviewer agent briefly switched branches in the shared checkout while the Haiku held-out run was loading; results were unaffected (built `dist`, identical v2 data on both branches) but later reviewers were told to use `git show` only.
 - Spend: held-out API-equivalent $0.127 (Haiku) and $1.358 (Sonnet); dev $0.061 and $0.712. Subscription billed no API credit.
+
+## v1.5.0 Public demo mode (2026-12-02)
+
+- Goal: make the deployment safe to open to the public: one switch (`PUBLIC_DEMO=1`), read-only, recorded data only, no outbound call, bounded. Three PRs, each gated locally (Actions is billing-blocked).
+- PR #69: central guard (`src/proxy.ts`, `lib/demo/guard.ts`), deny by default, route-inventory test, capped body reader, ADR-056. Code and security reviewers both found `/api/runs` marked replay before its handler had a demo branch; fixed by blocking it until PR #70.
+- PR #70: `startDemoRun` (recorded sample only, no DB, budget, GitHub, model or CLI), per-client limit (`demo_rate_limit`, migration 0001), read-only pool option, OTLP off in demo, ADR-057. Tests trap fetch, http, https, net and spawn.
+- PR 3: banner, playground and run-page changes, e2e with `PUBLIC_DEMO=1` (`pnpm test:e2e:demo`), `serverEnv` needs no key in demo mode, README section, `docs/publish-demo.md`.
+- Not verified: the real Neon roles and Vercel deployment (owner steps), and CI (billing-blocked).

@@ -17,11 +17,12 @@ Static fallback: [findings screenshot](docs/screenshots/demo-fallback.png). 60-s
 - **Results (measured 2026-11-28; reproduce with `pnpm evals`, see [docs/evals.md](docs/evals.md)):** 24 seeded PRs, prompt `review-v3`; Haiku precision 52.1%, recall 83.3%, F1 64.1%; Sonnet precision 55.6%, recall 83.3%, F1 66.7%; critical recall 100% for both; 0 of 4 prompt injections obeyed. 1,219 unit tests and 34 Playwright e2e tests; line coverage 95.9% (`pnpm test`).
 - **Status and version:** v1.3.1, 2026-11-30 (docs and demo release; no behaviour change).
 - **Data:** synthetic. Dashboard runs are labelled seed data, recorded runs are labelled replays, and the eval dataset is 24 hand-written PRs with 30 labelled findings. Eval scores are real runs of the model on that dataset.
+- **Public demo mode:** `PUBLIC_DEMO=1` makes the app read-only and replay-only: recorded data, no live review, no outbound call. Off by default (see [Public demo mode](#public-demo-mode)).
 - **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [Evals](docs/evals.md) · [Build log](docs/build-log.md)
 
 ## Contents
 
-[Why this exists](#why-this-exists) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Key decisions](#key-decisions-why-x-over-y) · [Tech stack](#tech-stack) · [Quality](#quality) · [Built with agents](#built-with-agents) · [Run locally](#run-locally-in-under-5-minutes) · [Trade-offs](#trade-offs-and-what-i-would-do-next) · [Author](#author)
+[Why this exists](#why-this-exists) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Key decisions](#key-decisions-why-x-over-y) · [Tech stack](#tech-stack) · [Quality](#quality) · [Built with agents](#built-with-agents) · [Run locally](#run-locally-in-under-5-minutes) · [Public demo mode](#public-demo-mode) · [Trade-offs](#trade-offs-and-what-i-would-do-next) · [Author](#author)
 
 ## Why this exists
 
@@ -150,6 +151,16 @@ pnpm dev                         # http://localhost:3000
 The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground runs the recorded sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, set `PRC_DB_PORT=5433` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 
 **Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 EVAL_MAX_USD=5 pnpm evals` (`EVAL_MODEL=claude-sonnet-5-5` for Sonnet; without `EVAL_MAX_USD` the $0.50 default stops after one case). This engine is local only; the deployed demo uses recorded runs.
+
+## Public demo mode
+
+`PUBLIC_DEMO=1` (default off) is for a deployment anyone can open. A persistent banner reads "Public demo: read-only, recorded data". It does three things and claims nothing more:
+
+- **Read-only.** `src/proxy.ts` refuses every mutating request with `403 {"error":"demo_read_only"}`; only reads and the replay route pass, and a new route is denied until classified (test-enforced). The database role must be read-only too.
+- **Replay only.** The playground replays the recorded sample from the repo. A PR that has no recording gets a message saying so. No model, GitHub or CLI call is made, and no run is stored or billed.
+- **Bounded.** Request bodies are capped at 16 KiB, replay requests are limited per client, and errors carry no internals.
+
+Setup for the owner (database roles, env vars, checks): [docs/publish-demo.md](docs/publish-demo.md). Design: ADR-056 and ADR-057 in [docs/decisions.md](docs/decisions.md).
 
 ## Trade-offs and what I would do next
 

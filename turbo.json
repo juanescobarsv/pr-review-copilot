@@ -8,6 +8,7 @@
       "env": [
         "REVIEW_ENGINE",
         "PUBLIC_DEMO",
+        "DEMO_RATELIMIT_DATABASE_URL",
         "GITHUB_ADAPTER",
         "GITHUB_POST_ALLOWLIST",
         "DAILY_BUDGET_USD",
@@ -27,6 +28,7 @@
       "env": [
         "REVIEW_ENGINE",
         "PUBLIC_DEMO",
+        "DEMO_RATELIMIT_DATABASE_URL",
         "GITHUB_ADAPTER",
         "GITHUB_POST_ALLOWLIST",
         "DAILY_BUDGET_USD",
@@ -50,6 +52,7 @@
       "env": [
         "REVIEW_ENGINE",
         "PUBLIC_DEMO",
+        "DEMO_RATELIMIT_DATABASE_URL",
         "GITHUB_ADAPTER",
         "GITHUB_POST_ALLOWLIST",
         "DAILY_BUDGET_USD",

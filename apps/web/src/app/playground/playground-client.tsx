@@ -14,6 +14,8 @@ import { buildRequest, type PlaygroundForm } from "./form-logic";
 export interface PlaygroundClientProps {
   samples: readonly { id: string; title: string }[];
   budget: BudgetStatus | null;
+  /** Public demo: replay only, so live controls, budget and posting are hidden. */
+  demo?: boolean;
 }
 
 const MODEL_LABEL: Record<ModelId, string> = {
@@ -37,14 +39,22 @@ function BudgetLine({ budget }: { budget: BudgetStatus | null }) {
 }
 
 /** Selection state lives here, one level above the markdown bodies, and resets per run. */
-function FinishedRun({ state, result }: { state: RunViewState; result: ReviewResult }) {
+function FinishedRun({
+  state,
+  result,
+  demo,
+}: {
+  state: RunViewState;
+  result: ReviewResult;
+  demo: boolean;
+}) {
   const [selected, setSelected] = useState<ReadonlySet<number>>(
     () => new Set(result.comments.map((_, i) => i)),
   );
   const recorded = state.source === "recorded";
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {(recorded || state.runId !== null) && (
+      {(recorded || (state.runId !== null && !demo)) && (
         <div className="flex flex-wrap items-center gap-3">
           {recorded && (
             <p
@@ -54,7 +64,7 @@ function FinishedRun({ state, result }: { state: RunViewState; result: ReviewRes
               Recorded run (replayed, no model call)
             </p>
           )}
-          {state.runId !== null && (
+          {state.runId !== null && !demo && (
             <a
               className="inline-flex min-h-11 items-center text-sm text-accent underline md:min-h-0"
               href={`/runs/${state.runId}`}
@@ -71,7 +81,7 @@ function FinishedRun({ state, result }: { state: RunViewState; result: ReviewRes
         skippedFiles={state.skippedFiles}
         selection={{ selected, onChange: setSelected }}
       />
-      {state.runId !== null && state.pr !== null && (
+      {!demo && state.runId !== null && state.pr !== null && (
         <PostReviewPanel
           runId={state.runId}
           commentCount={result.comments.length}
@@ -85,7 +95,7 @@ function FinishedRun({ state, result }: { state: RunViewState; result: ReviewRes
   );
 }
 
-export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
+export function PlaygroundClient({ samples, budget, demo = false }: PlaygroundClientProps) {
   const router = useRouter();
   const { state, start, cancel, reset } = useRunStream();
   const [form, setForm] = useState<PlaygroundForm>({
@@ -159,7 +169,13 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
           className="flex flex-col gap-4"
           aria-label="Review request"
         >
-          <BudgetLine budget={budget} />
+          {demo ? (
+            <p className="text-xs text-fg-2" data-testid="demo-replay-note">
+              Public demo: only the recorded sample pull requests replay here. No live review runs.
+            </p>
+          ) : (
+            <BudgetLine budget={budget} />
+          )}
           <fieldset className="flex flex-col gap-2">
             <legend className={`${label} mb-1`}>Pull request</legend>
             <div className="flex flex-wrap gap-x-4">
@@ -212,75 +228,80 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
             )}
           </fieldset>
 
-          <label className="flex flex-col gap-1">
-            <span className={label}>Model</span>
-            <select
-              aria-label="Model"
-              className={field}
-              value={form.model}
-              onChange={(e) => set("model", ModelId.parse(e.target.value))}
-            >
-              {ModelId.options.map((m) => (
-                <option key={m} value={m}>
-                  {MODEL_LABEL[m]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className={label}>Mode</span>
-            <select
-              aria-label="Mode"
-              className={field}
-              value={form.source === "url" ? "live" : form.mode}
-              disabled={form.source === "url"}
-              onChange={(e) => set("mode", e.target.value === "live" ? "live" : "recorded")}
-            >
-              <option value="recorded">Recorded (free, replayed)</option>
-              <option value="live">Live (calls the model)</option>
-            </select>
-          </label>
+          {!demo && (
+            <>
+              <label className="flex flex-col gap-1">
+                <span className={label}>Model</span>
+                <select
+                  aria-label="Model"
+                  className={field}
+                  value={form.model}
+                  onChange={(e) => set("model", ModelId.parse(e.target.value))}
+                >
+                  {ModelId.options.map((m) => (
+                    <option key={m} value={m}>
+                      {MODEL_LABEL[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={label}>Mode</span>
+                <select
+                  aria-label="Mode"
+                  className={field}
+                  value={form.source === "url" ? "live" : form.mode}
+                  disabled={form.source === "url"}
+                  onChange={(e) => set("mode", e.target.value === "live" ? "live" : "recorded")}
+                >
+                  <option value="recorded">Recorded (free, replayed)</option>
+                  <option value="live">Live (calls the model)</option>
+                </select>
+              </label>
 
-          <fieldset className="flex flex-col gap-1 disabled:opacity-60" disabled={recorded}>
-            <legend className={`${label} mb-1`}>API key</legend>
-            <label className={radio}>
-              <input
-                type="radio"
-                name="keySource"
-                className="accent-accent"
-                checked={!usesByo}
-                onChange={() => set("keySource", "server")}
-              />
-              Server key (counts against the daily budget)
-            </label>
-            <label className={radio}>
-              <input
-                type="radio"
-                name="keySource"
-                className="accent-accent"
-                checked={usesByo}
-                onChange={() => set("keySource", "byo")}
-              />
-              Bring my own key
-            </label>
-            {usesByo && (
-              <div className="flex flex-col gap-1">
-                <input
-                  ref={keyRef}
-                  type="password"
-                  aria-label="Anthropic API key"
-                  className={`${field} font-mono`}
-                  value={form.byoKey}
-                  onChange={(e) => set("byoKey", e.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <p className="text-xs text-fg-2">
-                  Sent once with this request. It is never stored in the browser or on the server.
-                </p>
-              </div>
-            )}
-          </fieldset>
+              <fieldset className="flex flex-col gap-1 disabled:opacity-60" disabled={recorded}>
+                <legend className={`${label} mb-1`}>API key</legend>
+                <label className={radio}>
+                  <input
+                    type="radio"
+                    name="keySource"
+                    className="accent-accent"
+                    checked={!usesByo}
+                    onChange={() => set("keySource", "server")}
+                  />
+                  Server key (counts against the daily budget)
+                </label>
+                <label className={radio}>
+                  <input
+                    type="radio"
+                    name="keySource"
+                    className="accent-accent"
+                    checked={usesByo}
+                    onChange={() => set("keySource", "byo")}
+                  />
+                  Bring my own key
+                </label>
+                {usesByo && (
+                  <div className="flex flex-col gap-1">
+                    <input
+                      ref={keyRef}
+                      type="password"
+                      aria-label="Anthropic API key"
+                      className={`${field} font-mono`}
+                      value={form.byoKey}
+                      onChange={(e) => set("byoKey", e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                    <p className="text-xs text-fg-2">
+                      Sent once with this request. It is never stored in the browser or on the
+                      server.
+                    </p>
+                  </div>
+                )}
+              </fieldset>
+            </>
+          )}
 
           {errors.length > 0 && (
             <ul
@@ -303,7 +324,9 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
       <div className="flex min-w-0 flex-col gap-4">
         {idle && (
           <EmptyState title="No run yet" testId="playground-empty">
-            Pick a sample and run a review. The trace, findings and posting controls appear here.
+            {demo
+              ? "Pick a sample and replay its recorded review. The trace and findings appear here."
+              : "Pick a sample and run a review. The trace, findings and posting controls appear here."}
           </EmptyState>
         )}
         <RunTracePanel
@@ -321,7 +344,7 @@ export function PlaygroundClient({ samples, budget }: PlaygroundClientProps) {
           </button>
         )}
         {parsedResult && (
-          <FinishedRun key={state.runId ?? "run"} state={state} result={parsedResult} />
+          <FinishedRun key={state.runId ?? "run"} state={state} result={parsedResult} demo={demo} />
         )}
       </div>
     </div>

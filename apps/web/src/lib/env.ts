@@ -1,5 +1,6 @@
 import { EngineKind, Secret } from "@prc/shared";
 import { z } from "zod";
+import { isPublicDemo } from "./demo/mode";
 import { parseOtlpEndpoint } from "./otlp";
 
 const pgUrl = z.url({ protocol: /^postgres(ql)?$/ });
@@ -64,6 +65,7 @@ const ServerEnv = z
       .string()
       .transform((v) => (parseOtlpEndpoint(v).ok ? v : undefined))
       .optional(),
+    PUBLIC_DEMO: z.string().optional(),
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   })
   .superRefine((env, ctx) => {
@@ -89,7 +91,11 @@ const ServerEnv = z
         message: "claude-cli is local only",
       });
     }
-    const keyless = env.REVIEW_ENGINE === "replay" || env.REVIEW_ENGINE === "claude-cli";
+    // Public demo mode replays recordings and never calls the provider, so it needs no key.
+    const keyless =
+      env.REVIEW_ENGINE === "replay" ||
+      env.REVIEW_ENGINE === "claude-cli" ||
+      isPublicDemo({ PUBLIC_DEMO: env.PUBLIC_DEMO });
     if (!keyless && !env.ANTHROPIC_API_KEY_DEMO) {
       ctx.addIssue({
         code: "custom",

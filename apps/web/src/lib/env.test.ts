@@ -40,6 +40,18 @@ describe("serverEnv", () => {
     expect(() => serverEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/ANTHROPIC_API_KEY_DEMO/);
   });
 
+  it("does not require the Anthropic key in public demo mode", () => {
+    const env = serverEnv({
+      DATABASE_URL: base.DATABASE_URL,
+      VERCEL_ENV: "production",
+      PUBLIC_DEMO: "1",
+    });
+    expect(env.ANTHROPIC_API_KEY_DEMO).toBeUndefined();
+    expect(() => serverEnv({ DATABASE_URL: base.DATABASE_URL, VERCEL_ENV: "production" })).toThrow(
+      /ANTHROPIC_API_KEY_DEMO/,
+    );
+  });
+
   it("allows claude-cli without a key locally and refuses it on Vercel (ADR-050)", () => {
     const local = serverEnv({ DATABASE_URL: base.DATABASE_URL, REVIEW_ENGINE: "claude-cli" });
     expect(local.REVIEW_ENGINE).toBe("claude-cli");

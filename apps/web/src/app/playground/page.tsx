@@ -4,6 +4,7 @@ import type { BudgetStatus } from "@prc/shared";
 import { Skeleton } from "@/components/dashboard/dashboard";
 import { PageBody, PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
+import { isPublicDemo } from "@/lib/demo/mode";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { listSamples } from "@/server/samples";
 import { PlaygroundClient } from "./playground-client";
@@ -21,9 +22,10 @@ async function loadBudget(): Promise<BudgetStatus | null> {
 async function Playground() {
   // Budget is per-request data: opt out of build-time prerendering.
   await connection();
-  const budget = await loadBudget();
+  const demo = isPublicDemo();
+  const budget = demo ? null : await loadBudget();
   const samples = listSamples().map(({ id, title }) => ({ id, title }));
-  return <PlaygroundClient samples={samples} budget={budget} />;
+  return <PlaygroundClient samples={samples} budget={budget} demo={demo} />;
 }
 
 export default function PlaygroundPage() {

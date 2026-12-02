@@ -14,7 +14,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "pnpm -w exec turbo run build --filter=@prc/web^... --output-logs=errors-only && tsx src/db/seed.ts",
-    "samples:build": "tsx scripts/build-samples.ts"
+    "samples:build": "tsx scripts/build-samples.ts",
+    "test:e2e:demo": "playwright test -c playwright.demo.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.332",

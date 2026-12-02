@@ -7,11 +7,14 @@ import { PageBody } from "@/components/ui/page-header";
 import { RunDetailView } from "@/components/run-detail/run-detail";
 import { disabledReasonFor } from "@/components/posting/disabled-reason";
 import { getDb } from "@/db/client";
+import { isPublicDemo } from "@/lib/demo/mode";
 import { reviewRuns } from "@/db/schema";
 import { serverEnv } from "@/lib/env";
 import { getRunDetail } from "@/server/run/store";
 
 export const metadata: Metadata = { title: "Run" };
+
+const DEMO_POST_DISABLED = "Posting to GitHub is disabled in the public demo (read-only).";
 
 // `params` is runtime data under cacheComponents, hence the Suspense around the async part.
 async function Detail({ params }: { params: PageProps<"/runs/[id]">["params"] }) {
@@ -21,7 +24,9 @@ async function Detail({ params }: { params: PageProps<"/runs/[id]">["params"] })
   try {
     const db = getDb();
     run = await getRunDetail(id, db);
-    if (run !== null) {
+    if (run !== null && isPublicDemo()) {
+      disabledReason = DEMO_POST_DISABLED;
+    } else if (run !== null) {
       const [row] = await db
         .select({ repoPrivate: reviewRuns.repoPrivate })
         .from(reviewRuns)
