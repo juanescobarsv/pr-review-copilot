@@ -221,3 +221,9 @@ The 24 cases that tuned `review-v3` are now the dev set; dataset v2 (42 PRs, Typ
 ## ADR-055 Report intervals, not point estimates (2026-11-30)
 
 Precision, recall and critical recall use Wilson 95% intervals; F1 uses a seeded bootstrap over cases. Findings of one PR are not independent, so the proportion intervals are optimistic. No result is called conclusive unless its interval supports it: Haiku's held-out precision (70.5%, lower bound 55.8%) meets the 70% goal only as a point estimate.
+
+## ADR-056 Public demo mode: one switch, one central guard (2026-12-02)
+
+`PUBLIC_DEMO=1` (off by default; fails closed on any value except empty, `0`, `false`) makes the app safe to serve publicly: read-only, recorded data, no outbound calls. `src/proxy.ts` calls `demoGuard` (`lib/demo/guard.ts`) on every request. It denies by default: a non-read method passes only if `ROUTE_POLICY` marks the route `replay`; a GET under `/api` passes only from an explicit read allowlist (empty today); any `Next-Action` request (server action) is refused. Refusals are `403 {"error":"demo_read_only"}`; a declared body over 16 KiB is `413`. A test compares `ROUTE_POLICY` with the route files on disk and fails on an unclassified route or any `"use server"` file, so a new entry point cannot skip the guard.
+Mutating entry points found: (1) `POST /api/runs` writes `review_runs`, `review_comments`, `tool_calls`, `daily_budget`, `github_cache` and calls GitHub and the model; blocked until the recorded-only handler branch ships (next PR). (2) `POST /api/runs/[id]/post` writes `posted_reviews` and posts to GitHub: refused by the guard. (3) Server actions: none exist; any is refused. (4) `db:migrate` and `db:seed` are CLI only, not reachable over HTTP. Page renders and the budget status read are SELECT only.
+Rejected: a per-handler check (a forgotten handler stays writable) and Vercel-side blocking (outside the repo, not testable).

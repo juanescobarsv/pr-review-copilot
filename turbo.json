@@ -7,6 +7,7 @@
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
       "env": [
         "REVIEW_ENGINE",
+        "PUBLIC_DEMO",
         "GITHUB_ADAPTER",
         "GITHUB_POST_ALLOWLIST",
         "DAILY_BUDGET_USD",
@@ -25,6 +26,7 @@
       "outputs": ["coverage/**"],
       "env": [
         "REVIEW_ENGINE",
+        "PUBLIC_DEMO",
         "GITHUB_ADAPTER",
         "GITHUB_POST_ALLOWLIST",
         "DAILY_BUDGET_USD",
@@ -47,6 +49,7 @@
       "cache": false,
       "env": [
         "REVIEW_ENGINE",
+        "PUBLIC_DEMO",
         "GITHUB_ADAPTER",
         "GITHUB_POST_ALLOWLIST",
         "DAILY_BUDGET_USD",

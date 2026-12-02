@@ -5,6 +5,7 @@ import { serverEnv } from "@/lib/env";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { getGitHubReadPort } from "@/server/github/factory";
 import { startRun } from "@/server/run/run-review";
+import { readCappedText } from "@/server/run/body";
 import { SSE_HEADERS } from "@/server/run/sse";
 
 // 180 s: the engine times out at 170 s, leaving room to persist and reconcile (architecture §7).
@@ -22,13 +23,13 @@ const invalid = (issues?: ApiError["issues"]): Response =>
 
 export async function POST(request: Request): Promise<Response> {
   const receivedAtMs = Date.now();
-  let text: string;
+  let text: string | null;
   try {
-    text = await request.text();
+    text = await readCappedText(request, MAX_BODY_CHARS);
   } catch {
     return invalid();
   }
-  if (text.length > MAX_BODY_CHARS) return invalid();
+  if (text === null) return invalid();
   let json: unknown;
   try {
     json = JSON.parse(text);
