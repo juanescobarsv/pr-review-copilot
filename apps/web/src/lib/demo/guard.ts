@@ -11,8 +11,7 @@ export const DEMO_MAX_BODY_BYTES = 16 * 1024;
  */
 type RoutePolicy = { methods: string[]; demo: "replay" | "blocked" };
 export const ROUTE_POLICY: Record<string, RoutePolicy> = {
-  // Flips to `replay` in the PR that gives the handler a recorded-only demo branch.
-  "/api/runs": { methods: ["POST"], demo: "blocked" },
+  "/api/runs": { methods: ["POST"], demo: "replay" },
   "/api/runs/[id]/post": { methods: ["POST"], demo: "blocked" },
 };
 

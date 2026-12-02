@@ -61,10 +61,10 @@ describe("demoGuard", () => {
     },
   );
 
-  it("denies /api/runs until its handler has a recorded-only demo branch", () => {
-    for (const m of ["POST", "PUT", "PATCH", "DELETE"]) {
-      expect(decide(m, "/api/runs").allow).toBe(false);
-    }
+  it("allows the replay route and refuses other methods on it", () => {
+    expect(decide("POST", "/api/runs").allow).toBe(true);
+    expect(decide("POST", "/api/runs/").allow).toBe(true);
+    for (const m of ["PUT", "PATCH", "DELETE"]) expect(decide(m, "/api/runs").allow).toBe(false);
   });
 
   it("allows reads of pages and refuses unlisted /api reads", () => {

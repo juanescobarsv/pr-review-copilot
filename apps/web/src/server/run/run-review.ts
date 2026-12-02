@@ -82,7 +82,7 @@ function mergeSkipped(...lists: string[][]): string[] {
   return [...seen].slice(0, 500);
 }
 
-interface PipelineInput {
+export interface PipelineInput {
   runId: string;
   target: RunTarget;
   model: ModelId;
@@ -98,7 +98,7 @@ interface PipelineInput {
 }
 
 /** Everything the run emits itself plus the engine's events, with typed GitHub failures. */
-async function* pipeline(p: PipelineInput): AsyncGenerator<RunEvent, void, undefined> {
+export async function* pipeline(p: PipelineInput): AsyncGenerator<RunEvent, void, undefined> {
   const startMs = p.now();
   const t = () => Math.max(0, p.now() - startMs);
   const { ref } = p.target;
@@ -207,7 +207,7 @@ async function* pipeline(p: PipelineInput): AsyncGenerator<RunEvent, void, undef
 }
 
 /** Recorded mode costs nothing: the tap rewrites every cost to 0 and keeps the tokens. */
-async function* withZeroCost(events: AsyncIterable<RunEvent>): AsyncGenerator<RunEvent> {
+export async function* withZeroCost(events: AsyncIterable<RunEvent>): AsyncGenerator<RunEvent> {
   for await (const e of events) {
     if (e.type === "usage") yield { ...e, costUsd: 0 };
     else if (e.type === "run.finished") {

@@ -13,9 +13,10 @@ const TABLES = [
   "posted_reviews",
   "github_cache",
   "eval_runs",
+  "demo_rate_limit",
 ];
 
-it("declares the seven tables of architecture section 6", () => {
+it("declares the eight tables of architecture section 6", () => {
   const names = Object.values(schema).map((t) => getTableName(t));
   expect(names.sort()).toEqual([...TABLES].sort());
 });
@@ -29,7 +30,7 @@ it("picks the driver by host", () => {
 });
 
 describeDb("migration on a real Postgres", () => {
-  it("creates all seven tables and enforces constraints", async () => {
+  it("creates all eight tables and enforces constraints", async () => {
     await withTestDb(async (db) => {
       const res = await db.execute<{ table_name: string }>(
         sql`select table_name from information_schema.tables where table_schema = 'public' order by 1`,

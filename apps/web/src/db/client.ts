@@ -3,6 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { isPublicDemo } from "@/lib/demo/mode";
 import { serverEnv } from "@/lib/env";
 import * as schema from "./schema";
 
@@ -15,10 +16,14 @@ export function isNeonUrl(url: string): boolean {
 }
 
 /** `neon-http` on Neon hosts, `node-postgres` for Docker Compose and CI (ADR-017). */
-export function createDb(url: string): Db {
+export function createDb(url: string, readOnly = isPublicDemo()): Db {
   if (isNeonUrl(url)) return drizzleNeon({ client: neon(url), schema });
   // An idle client can be terminated by the server (57P01); without a listener that crashes Node.
-  const pool = new Pool({ connectionString: url });
+  // Demo mode: a second lock behind the read-only role (docs/publish-demo.md).
+  const pool = new Pool({
+    connectionString: url,
+    ...(readOnly && { options: "-c default_transaction_read_only=on" }),
+  });
   // Log the error code only: messages can echo the connection string.
   pool.on("error", (err: Error & { code?: string }) => {
     console.error(`db pool error (${err.code ?? "unknown"})`);

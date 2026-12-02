@@ -1,6 +1,9 @@
 import { after } from "next/server";
 import { ReviewRunRequest, type ApiError } from "@prc/shared";
 import { getDb } from "@/db/client";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { startDemoRun } from "@/server/demo/replay-run";
+import { clientKey, demoRateLimiter } from "@/server/demo/rate-limit";
 import { serverEnv } from "@/lib/env";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { getGitHubReadPort } from "@/server/github/factory";
@@ -23,6 +26,13 @@ const invalid = (issues?: ApiError["issues"]): Response =>
 
 export async function POST(request: Request): Promise<Response> {
   const receivedAtMs = Date.now();
+  const demo = isPublicDemo();
+  if (demo && !(await demoRateLimiter().allow(clientKey(request.headers)))) {
+    return new Response(JSON.stringify({ error: "rate_limited" }), {
+      status: 429,
+      headers: { ...JSON_HEADERS, "retry-after": "600" },
+    });
+  }
   let text: string | null;
   try {
     text = await readCappedText(request, MAX_BODY_CHARS);
@@ -46,6 +56,16 @@ export async function POST(request: Request): Promise<Response> {
         message: i.message,
       })),
     );
+  }
+
+  if (demo) {
+    // Recorded replay only: no database, budget, GitHub or model is reached from this branch.
+    const demoResult = startDemoRun(parsed.data, request.signal);
+    if (!demoResult.ok) return errorResponse(demoResult.status, demoResult.error);
+    return new Response(demoResult.stream, {
+      status: 200,
+      headers: { ...SSE_HEADERS, "x-run-id": demoResult.runId },
+    });
   }
 
   let result;

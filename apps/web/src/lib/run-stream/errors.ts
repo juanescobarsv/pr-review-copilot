@@ -21,7 +21,7 @@ const MESSAGES: Record<RunErrorKind, string> = {
   aborted: "The review was stopped.",
   engine_unavailable: "The review engine is unavailable right now.",
   no_recording:
-    "There is no recording for this pull request. Recorded reviews cover the sample PRs; other PRs need a live engine.",
+    "There is no recording for this pull request. Replay covers the recorded sample PRs only; pick one of those.",
   orphaned: "The review was interrupted before it finished.",
   internal: "Something went wrong while running the review.",
   conflict: "That action conflicts with the current state of the run.",
