@@ -38,9 +38,9 @@ jobs:
           echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "EVAL_OUT_DIR=$RUNNER_TEMP/evals-replay" >> "$GITHUB_ENV"
           echo "EVAL_RESULTS_DIR=$RUNNER_TEMP/evals-replay" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -72,12 +72,12 @@ jobs:
           echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "EVAL_OUT_DIR=$RUNNER_TEMP/evals-live" >> "$GITHUB_ENV"
           echo "EVAL_RESULTS_DIR=$RUNNER_TEMP/evals-live" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_KEY == 'true'
         with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: env.HAS_KEY == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: env.HAS_KEY == 'true'
         with: { node-version-file: .nvmrc, cache: pnpm }
       - if: env.HAS_KEY == 'true'
@@ -157,7 +157,7 @@ jobs:
           EVAL_SUBSET: full
           EVAL_GATE_ATTEMPT: "2"
         run: pnpm evals:gate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && env.HAS_KEY == 'true'
         with:
           name: eval-results
