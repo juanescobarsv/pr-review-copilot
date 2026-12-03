@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../next.config";
 
 describe("next.config headers", () => {
@@ -9,5 +9,12 @@ describe("next.config headers", () => {
     expect(rule?.has).toBeUndefined();
     expect(rule?.missing).toBeUndefined();
     expect(rule?.headers).toContainEqual({ key: "X-Robots-Tag", value: "noindex, nofollow" });
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("lets crawlers index the public demo deployment only", async () => {
+    vi.stubEnv("PUBLIC_DEMO", "1");
+    expect(await nextConfig.headers?.()).toEqual([]);
   });
 });

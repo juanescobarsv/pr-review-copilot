@@ -23,7 +23,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(productionHost ? `https://${productionHost}` : "http://localhost:3000"),
   title: "PR Review Copilot",
   description: "Claude Agent SDK pull request reviewer with a custom MCP server and evals.",
-  robots: { index: false, follow: false },
+  robots:
+    process.env.PUBLIC_DEMO === "1"
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
