@@ -13,3 +13,4 @@ docs/openapi.json
 docs/badges/
 # Verbatim copy of the factory design tokens; keep byte-identical.
 apps/web/src/app/tokens.css
+apps/web/drizzle/meta/
