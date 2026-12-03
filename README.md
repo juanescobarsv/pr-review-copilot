@@ -2,7 +2,7 @@
 
 ![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.3.1-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-> **Private project.** This repository is private and nothing is published externally. The live demo is behind Vercel Deployment Protection (https://pr-review-copilot-gilt.vercel.app, access on request). The GIF, screenshots and walkthrough below show it.
+> **Public repository.** Live demo: https://pr-review-copilot-gilt.vercel.app (public, read-only demo of recorded data, no live AI calls; the app shows the banner "Public demo: read-only, recorded data"). The GIF, screenshots and walkthrough below show it.
 
 ![Demo: the coupon sample is reviewed in replay mode; the tool-call trace, a critical SQL-injection finding with risk score 82, the persisted run detail and the evals baselines.](docs/demo.gif)
 
@@ -57,7 +57,7 @@ The animated demo at the top is captured live from the seeded production build (
 ```mermaid
 flowchart LR
   user["Browser: dashboard, playground, run detail, evals"]
-  subgraph web["apps/web (Next.js 16, behind Vercel Deployment Protection)"]
+  subgraph web["apps/web (Next.js 16, public read-only demo)"]
     api["POST /api/runs (SSE)"]
     guard["Budget guard + run store"]
   end
@@ -88,7 +88,7 @@ The same `ReviewEngine` event stream serves the web app, the e2e suite (recorded
 
 - **Messages loop in production, Agent SDK for evals and local** instead of the Agent SDK everywhere: the SDK deploys on Vercel but no live turn could be proven without API credit ([ADR-027](docs/decisions.md)).
 - **Budget guard in Postgres** instead of Upstash or per-IP rate limiting: one table reserves and reconciles the daily spend, with no extra service, and the deployment is already gated ([ADR-005](docs/decisions.md), [ADR-018](docs/decisions.md)).
-- **Vercel Deployment Protection** instead of in-app auth: the demo is private and invite-only, so a login system would add surface without adding safety ([ADR-009](docs/decisions.md)).
+- **No in-app auth:** the original demo was private and invite-only (ADR-009). The public demo is read-only and replay-only, so there is still nothing to log in to.
 - **Per-server nonce delimiters around PR content** instead of fixed markers: a diff cannot forge a closing line it cannot predict, which keeps untrusted text as data ([ADR-038](docs/decisions.md)).
 - **A custom deterministic eval runner** instead of promptfoo: exact control of the matching rule (same path, line within 3, accepted category) and of spend ([ADR-012](docs/decisions.md)).
 
@@ -165,7 +165,7 @@ Setup for the owner (database roles, env vars, checks): [docs/publish-demo.md](d
 ## Trade-offs and what I would do next
 
 - Production uses the Messages loop because the Agent SDK could not be proven live without API credit (ADR-027). Funding a key allows switching.
-- No per-IP rate limit: the global daily budget is the abuse cap behind Deployment Protection (ADR-030).
+- No per-IP rate limit: the global daily budget is the abuse cap (ADR-030); the public demo is read-only and makes no model calls.
 - Precision is below its targets, so this is a reviewer to assist a human, not to replace one.
 - Next: raise precision to its targets (Haiku 52.1% against 55%, Sonnet 55.6% against 65%), win back the `webhook-failure-swallowed` label review-v3 lost, record real runs, label two known unlabelled defects in the dataset, and run 3-trial evals.
 
@@ -179,7 +179,13 @@ The written trail of every merged pull request is in [docs/pr-history.md](docs/p
 
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
-- Other projects (private repositories, access on request):
-  - [pr-review-copilot](https://github.com/juanescobarSV/pr-review-copilot): this project, a pull request reviewer on the Claude Agent SDK and an MCP server with a measured eval suite.
-  - [churn-radar](https://github.com/juanescobarSV/churn-radar): churn risk scoring and plain-language questions over synthetic data, with hybrid retrieval, reranking and cited answers.
-  - [teamboard-saas](https://github.com/juanescobarSV/teamboard-saas): a multi-tenant team board with roles, realtime sync, billing limits, webhooks and validated AI task drafts.
+- Other projects (all public):
+  - https://github.com/juanescobarsv/agent-orchestrator
+  - [churn-radar](https://github.com/juanescobarsv/churn-radar): churn risk scoring and plain-language questions over synthetic data, with hybrid retrieval, reranking and cited answers.
+  - https://github.com/juanescobarsv/field-copilot-mobile
+  - https://github.com/juanescobarsv/mcp-gateway
+  - [teamboard-saas](https://github.com/juanescobarsv/teamboard-saas): a multi-tenant team board with roles, realtime sync, billing limits, webhooks and validated AI task drafts.
+  - https://github.com/juanescobarsv/storefront-fake-checkout
+  - https://github.com/juanescobarsv/validated-todo-list
+  - https://github.com/juanescobarsv/rick-and-morty-registry
+  - https://github.com/juanescobarsv/kanban-graphql-board

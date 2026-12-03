@@ -1,10 +1,10 @@
 # Architecture: PR Review Copilot
 
-Scope comes from `docs/prd.md`, decisions from `docs/decisions.md` (ADR-014 to ADR-026 were written with this document) and tasks from `docs/plan.md`. The project repo, the sandbox repo and every deployment stay private (CLAUDE.md PRIVACY).
+Scope comes from `docs/prd.md`, decisions from `docs/decisions.md` (ADR-014 to ADR-026 were written with this document) and tasks from `docs/plan.md`. The project repo and the demo are now public (read-only demo); the sandbox repo stays private. The sections below describe the original protected design.
 
 ## 1. System at a glance
 
-One Next.js 16 app behind Vercel Deployment Protection is the only reachable host. A review is a single `POST /api/runs` request that streams Server-Sent Events while a `ReviewEngine` drives the model through six read-only MCP tools bound to one pull request. Output is Zod-validated, persisted in Neon, and can be posted to an allowlisted private repo by an explicit human action. The same engine interface serves the web app, the e2e suite (recorded events) and the eval runner.
+One Next.js 16 app (originally behind Vercel Deployment Protection, now a public read-only demo) is the only reachable host. A review is a single `POST /api/runs` request that streams Server-Sent Events while a `ReviewEngine` drives the model through six read-only MCP tools bound to one pull request. Output is Zod-validated, persisted in Neon, and can be posted to an allowlisted private repo by an explicit human action. The same engine interface serves the web app, the e2e suite (recorded events) and the eval runner.
 
 ## 2. Components
 
@@ -18,7 +18,7 @@ One Next.js 16 app behind Vercel Deployment Protection is the only reachable hos
 ```mermaid
 flowchart LR
   user["Owner and invited reviewers"]
-  subgraph vercel["Vercel project (Deployment Protection ON)"]
+  subgraph vercel["Vercel project (public read-only demo)"]
     subgraph web["apps/web"]
       pages["Pages: dashboard, playground, run detail, evals"]
       runapi["POST /api/runs (SSE)"]
@@ -152,7 +152,7 @@ export interface ReviewEngineDeps {
 - **Least capability.** The agent gets the six `repo-context` tools and nothing else: `tools: []`, `settingSources: []`, `strictMcpConfig`, no session persistence, auto-memory off, a per-run temp `cwd`. A successful injection can at worst produce a wrong review that a human still has to approve.
 - **GitHub token isolation.** The token lives in the Next.js server process: in the Octokit read adapter behind the tool handlers and in the posting module. The Agent SDK `env` option replaces the subprocess environment, so the subprocess gets an explicit allowlist (model key, `PATH`, temp `HOME` and config dir). The read adapter rejects any non-GET request. `GitHubWritePort` is constructed only in the posting module and its type admits only `event: "COMMENT"`.
 - **BYO key.** Sent in the request body, wrapped in `Secret` (redacted in `JSON.stringify`, `String()` and `inspect`), handed to the engine for that run, and never written to Postgres, logs, events or spans. Runs are stored with `key_source = byo` only.
-- **Network surface.** Vercel Deployment Protection is the only auth boundary (ADR-009); route handlers still validate every input. Outbound calls go to the Anthropic API, the GitHub API and Neon only. OTLP export is off unless the owner sets an endpoint. Every response carries `X-Robots-Tag: noindex`. The stdio MCP server is local only.
+- **Network surface.** There is no in-app auth (ADR-009); the public demo is read-only (`PUBLIC_DEMO=1`); route handlers still validate every input. Outbound calls go to the Anthropic API, the GitHub API and Neon only. OTLP export is off unless the owner sets an endpoint. Every response carries `X-Robots-Tag: noindex`. The stdio MCP server is local only.
 - **Write path to GitHub.** Only to repos in `GITHUB_POST_ALLOWLIST` that the server confirms are private at post time, only as one `COMMENT` review, only after an explicit click.
 
 ## 6. Data model (Neon Postgres, Drizzle migrations)

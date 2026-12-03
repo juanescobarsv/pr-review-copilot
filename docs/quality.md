@@ -31,7 +31,7 @@ Contrast is designed in, not patched: status text colors are defined per theme i
 
 Mobile is Lighthouse's default (simulated slow 4G and a 4x CPU slowdown); desktop uses `--preset=desktop`. Command: `CHROME_PATH=<Playwright Chromium> npx -y lighthouse@13.6.0 <url> [--preset=desktop] --chrome-flags="--headless=new"`. Scores move by about one point between runs.
 
-- **SEO 60 is intentional.** The only failing audit is `is-crawlable`: the app sets `noindex` because the demo is private.
+- **SEO 60 is intentional.** The only failing audit is `is-crawlable`: the app sets `noindex` because the demo is read-only and not meant to be indexed.
 - **The 404 page has no Lighthouse score.** Lighthouse refuses to score a document with a non-200 status; axe covers that page.
 - **What the mobile LCP measures, honestly.** The redesign made page titles 20 px (the design system's type scale), so on the Playground and run detail the largest text became streamed content: the budget line (LCP 2.9 s, performance 95-96) and the run's `h1` (LCP 3.0-3.2 s, performance 93-95). Both pages now open with a short static intro paragraph that paints with the shell, and that paragraph is the LCP element (0.8-0.9 s). The streamed data itself still appears after React's batched Suspense reveal (render delay about 360 ms on the Playground and 720 ms on run detail under mobile throttling; see docs/retro.md, T33). The intros are real orientation copy, but the score change comes from which element is largest, not from faster data.
 - **No layout shift.** Every loading skeleton is sized to the loaded layout at each breakpoint (measured in Chromium), so CLS is 0 on every route.

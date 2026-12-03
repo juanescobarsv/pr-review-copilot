@@ -67,7 +67,7 @@ Open `/playground`, run the sample, and check the banner shows on every page.
 
 ## 5. Flip
 
-Only after step 4 passes: change Deployment Protection in the Vercel dashboard. This repo's CLAUDE.md says protection stays ON; going public is your decision. The repository stays private.
+Done: Deployment Protection is off and the repository is public. The demo at https://pr-review-copilot-gilt.vercel.app is public and read-only.
 
 ## Known limits
 

@@ -1,7 +1,7 @@
 # Project rules (copied from the portfolio factory)
 
 Follow the factory rules: TypeScript strict, pnpm, Zod at boundaries, tests with every change, conventional commits, one PR per task (squash).
-PRIVACY: this repo is PRIVATE and must stay private. Never run `gh repo edit --visibility public`, never publish anything externally. The Vercel project keeps Deployment Protection ON for all deployments. Never commit secrets; use `.env` (gitignored) and `.env.example`.
+Public repository and public demo. Never commit secrets, personal e-mail addresses or private data; the demo deployment stays read-only (PUBLIC_DEMO) where applicable. Never commit secrets; use `.env` (gitignored) and `.env.example`.
 Definition of done: typecheck, lint, tests, build, e2e on touched flows, evals not regressed, reviewers approved, docs updated, build-log entry.
 Log every phase to docs/build-log.md; record decisions in docs/decisions.md (ADR, 3-6 lines).
 

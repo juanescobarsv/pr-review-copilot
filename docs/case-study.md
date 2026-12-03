@@ -1,6 +1,6 @@
 # Case study: PR Review Copilot
 
-Private project. The live demo (https://pr-review-copilot-gilt.vercel.app) is behind Vercel Deployment Protection; access on request.
+Public repository. The live demo (https://pr-review-copilot-gilt.vercel.app) is public and read-only: recorded data, no live AI calls.
 
 ## Problem
 
@@ -14,7 +14,7 @@ One Next.js 16 app streams a review over a single `POST /api/runs` request (ADR-
 
 - Agent runtime: the Agent SDK deploys and spawns in a Vercel function, but no live turn could be proven without API credit, so production uses the Messages loop and the SDK serves evals and local use (ADR-010, ADR-015, ADR-027).
 - Budget guard in Postgres instead of Upstash, reserving the per-run cap and reconciling to actual cost (ADR-005, ADR-018, ADR-032). No per-IP limit in v1 (ADR-030).
-- Vercel Deployment Protection is the only auth boundary (ADR-009).
+- No in-app auth: the original deployment relied on Vercel Deployment Protection (ADR-009); the public demo is read-only and replay-only.
 - Read and write GitHub ports are separate; anchors are new-side hunk lines (ADR-019); request budget of 50 per run (ADR-031).
 - Core validation never rewrites content or drops findings silently (ADR-041).
 - Eval scoring is deterministic and one-to-one (ADR-012, ADR-025, ADR-040); the CI gate replays recordings and needs no key, and `publish` is the only writer of scores (ADR-029).
@@ -27,7 +27,7 @@ One Next.js 16 app streams a review over a single `POST /api/runs` request (ADR-
 - Read-only tools: every tool exposed to the agent only reads; the SDK engine sets explicit allowed and disallowed tool lists, and a test asserts the full `TOOL_ALLOWLIST`.
 - Posting: the only write is a COMMENT-only review to an allowlisted repo (`GITHUB_POST_ALLOWLIST`, empty disables posting), with refusal reasons (ADR-034), neutralised payloads and one atomic claim for idempotency (ADR-042).
 - Budget guard: the server key is checked before a run is created, the cap is reserved first and reconciled after, and setup failures release the reservation once (ADR-032, PR #34).
-- Privacy: the repo, sandbox repo and every deployment are private; `verify-private` passed on the production and deployment URLs (see [build-log.md](build-log.md)). Secrets live only in gitignored `.env` and Vercel.
+- Privacy: the repo and the demo are public; the sandbox repo stays private. The demo is read-only and holds no provider or GitHub credential. Secrets live only in gitignored `.env` and Vercel.
 
 ## Built with agents
 

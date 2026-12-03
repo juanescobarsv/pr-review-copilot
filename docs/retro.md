@@ -5,7 +5,7 @@ Facts only. Sources: orchestrator retro notes, docs/build-log.md.
 ## Outcome
 
 - 35 merged PRs, 28 plan tasks (T01-T28), plus the Harden PR (#34).
-- Live: https://pr-review-copilot-gilt.vercel.app (Deployment Protection on, verify-private PASS).
+- Live: https://pr-review-copilot-gilt.vercel.app (now public, read-only demo of recorded data; it was Deployment Protection on at v1.0.0).
 - Live eval baseline PENDING: no API credit, spend $0.00 (ADR-027). Replay gate runs in CI.
 
 ## What went well
