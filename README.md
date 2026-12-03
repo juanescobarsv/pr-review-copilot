@@ -169,6 +169,10 @@ Setup for the owner (database roles, env vars, checks): [docs/publish-demo.md](d
 - Precision is below its targets, so this is a reviewer to assist a human, not to replace one.
 - Next: raise precision to its targets (Haiku 52.1% against 55%, Sonnet 55.6% against 65%), win back the `webhook-failure-swallowed` label review-v3 lost, record real runs, label two known unlabelled defects in the dataset, and run 3-trial evals.
 
+## Pull request history
+
+The written trail of every merged pull request is in [docs/pr-history.md](docs/pr-history.md).
+
 ## Author
 
 **Juan Escobar**
