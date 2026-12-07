@@ -2,6 +2,8 @@
 
 ![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.3.1-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
+> **Portfolio:** this is one of ten projects. Case studies, architecture diagrams and proof for all of them: https://juanescobar.vercel.app
+
 > **Public repository.** Live demo: https://pr-review-copilot-gilt.vercel.app (public, read-only demo of recorded data, no live AI calls; the app shows the banner "Public demo: read-only, recorded data"). The GIF, screenshots and walkthrough below show it.
 
 ![Demo: the coupon sample is reviewed in replay mode; the tool-call trace, a critical SQL-injection finding with risk score 82, the persisted run detail and the evals baselines.](docs/demo.gif)
@@ -177,6 +179,7 @@ The written trail of every merged pull request is in [docs/pr-history.md](docs/p
 
 **Juan Escobar**
 
+- Portfolio: https://juanescobar.vercel.app
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
 - Other projects (all public):
