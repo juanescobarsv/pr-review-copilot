@@ -6,7 +6,7 @@ PRD sets `repo_layout: monorepo`. `apps/web` (Next.js) + `packages/shared` (Zod 
 
 ## ADR-002 TypeScript pinned to 5.9.x, not 7.0 (2026-11-27)
 
-TypeScript 7.0.2 (native compiler) is the npm `latest`, but typescript-eslint, Next.js typegen and Vitest compatibility with 7 is unverified (market scan). Pin 5.9.3 workspace-wide; revisit as an enhancement once the toolchain declares TS 7 support.
+TypeScript 7.0.2 (native compiler) is the npm `latest`, but typescript-eslint, Next.js typegen and Vitest compatibility with 7 is unverified. Pin 5.9.3 workspace-wide; revisit as an enhancement once the toolchain declares TS 7 support.
 
 ## ADR-003 Versions: latest stable at scaffold time (2026-11-27)
 
@@ -26,7 +26,7 @@ The demo sits behind Vercel Deployment Protection, so per-IP rate limiting is lo
 
 ## ADR-007 Project `.claude/` carries only project-relevant skills (2026-11-27)
 
-Agents and settings are copied from the factory; skills `scaffold-project`, `market-scan` and `profile-sync` are factory-level and were left out to avoid running them from inside a project.
+Agents and settings are copied from the factory; factory-level skills were left out to avoid running them from inside a project.
 
 ## ADR-008 DATABASE_URL not yet on Vercel (2026-11-27)
 
