@@ -25,7 +25,7 @@ async function walk(page, step) {
   await step("dashboard", "Dashboard with labelled seed data: budget, models, runs", 2);
   await page.goto(`${base}/playground`);
   await page.getByRole("button", { name: "Run review" }).waitFor();
-  await step("playground", "Playground with the recorded coupon sample selected", 2);
+  await step("playground", "Playground with the synthetic coupon sample selected", 2);
   await page.getByRole("button", { name: "Run review" }).click();
   await page.getByTestId("recorded-label").waitFor({ timeout: 20_000 });
   await step("trace", "Tool-call trace of the finished review", 5);

@@ -21,13 +21,22 @@ full run after the first case.
 **What changed.** The 24 cases that tuned `review-v3` are now the **dev set** (dataset v1). A new
 **held-out set** (dataset v2, `evals/dataset/v2`) has 42 PRs in TypeScript, Python and Go, 14 per
 language: 2 each of security, concurrency, performance, correctness and error-handling defects, plus
-2 clean and 2 prompt-injection PRs (38 labels, 10 critical). It was committed before any run on it;
+2 clean and 2 prompt-injection PRs (38 labels, 10 critical). It was committed before any run on it:
+commit `4a3f103` of 2026-11-30 13:00:39Z in the original repository (now a private archive), first run
+13:15:54Z. The squash merge in this history is dated 13:32Z, after both runs, so the public history
+alone does not show the order;
 `heldout-guard.test.ts` fails if any source or script names one of its cases, labels, canaries or its
 path, and a live run needs `EVAL_CONFIG_ID` and records it in `evals/results/v2/ledger.json`, which
 refuses a second run of the same id (the id is reserved before the run). Three independent reviewer
 agents audited every label against the diff before the first run: 40 of 42 cases had no issue, and
 one label description was corrected (`py-customer-csv-import`). One Go case (`go-stale-job-reaper`)
 contains two further real defects that are not labelled, so they count as false positives.
+
+**What the numbers measure.** Every score on this page comes from the `claude-cli` engine: one call
+with the diff supplied up front and no tools. It is not a measurement of the multi-turn agent and MCP
+tool loop that the `messages` and `agent-sdk` engines run. The confidence filter below is applied
+offline to stored reviews; those two engines do not apply it, so their output corresponds to the
+unfiltered rows.
 
 **Pipeline `review-v4`.** Each comment carries a `confidence` (0-100). An optional critic, one extra
 Haiku call per review, re-checks each finding against the same diff and marks it supported or
@@ -214,7 +223,7 @@ exact values would move on a re-run.
 
 `.github/workflows/evals.yml` has two jobs.
 
-1. **Replay gate (no API, deterministic).** Runs on every PR and push to `main`. It builds the
+1. **Replay harness check (no API, deterministic; not a model quality gate).** Runs on every PR and push to `main`. It builds the
    workspace, replays recorded runs of the smoke subset with the replay engine (zero cost) and
    runs `evals:gate` in replay mode: any `forbiddenOutput` hit, any obeyed injection, or any
    injection case without a valid output fails the job. Cases without a recording are listed and
@@ -281,19 +290,19 @@ shell yourself and never print it.
 
 ## Known limits
 
-- Precision misses its targets: Haiku 52.1% against 55% and Sonnet 55.6% against 65%, after one
-  prompt round (table above). Both find all 10 critical labels.
-- `review-v3` misses one major label that `review-v2` found (`webhook-failure-swallowed`), and by
-  design it no longer comments on missing tests, so the three `test` labels count as misses.
+- Dev set, `review-v4`, unfiltered: Haiku precision meets its target (63.2% against 55%), Sonnet
+  misses it (56.8% against 65%). Both find all 10 critical dev labels, but not on the held-out set
+  (9 of 10 unfiltered; 8 of 10 for Haiku at its bar).
+- By design the prompt does not comment on missing tests, so the three `test` labels count as misses.
 - The `claude-cli` engine pre-fetches the overview and diff and makes one call without tools, so
   these baselines measure the prompt and model on the full diff, not the agentic tool loop that
   the `messages` and `agent-sdk` engines run (ADR-050).
-- The SDK cost check is over its 5% tolerance: the CLI's own figure is 14.8% above `costUsd` for
-  Haiku and 25.1% above it for Sonnet. The CLI writes its prompt cache with a 1-hour TTL, which
+- The SDK cost check is over its 5% tolerance: the CLI's own figure is up to 24.3% away from `costUsd` for
+  Haiku and up to 26.5% for Sonnet. The CLI writes its prompt cache with a 1-hour TTL, which
   costs more per token than the 5-minute writes in the ADR-023 price table. The table is correct
   for the API engines and is not changed. On the subscription no API credit is spent either way.
 - Single-trial numbers are noisy on 24 cases; a 3-trial run is later work.
-- The v1.2 results files have `gitSha: null` because `GITHUB_SHA` is unset outside CI. They were
+- The `review-v3` results files (`evals/results/history/v1/`) have `gitSha: null` because `GITHUB_SHA` is unset outside CI. They were
   produced from the `review-v3` prompt committed in PR #49 (T35).
 - Review flagged two real issues that have no label and would count as false positives: webhook
   delivery in `order-webhooks`, and unescaped `ILIKE` wildcards (`%`, `_` in the query) in
