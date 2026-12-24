@@ -207,4 +207,4 @@ The driver is chosen by host: `neon-http` on Neon, `node-postgres` for Docker Co
 - Unauthenticated GitHub reads allow roughly two uncached reviews of public PRs per hour until the token exists.
 - Thirty labels give wide confidence intervals; the CI gate is a regression gate, not an absolute bar (PRD).
 - Haiku 5.5 switches to higher prices above 100,000 prompt tokens per request; bounded tool outputs keep runs below that, and `computeCostUsd` prices each request by its own prompt length.
-- The coupon recording, seed runs and fixture eval results are synthetic until T27 replaces them; they are labelled as such everywhere (ADR-022).
+- The coupon recording, seed runs and fixture eval results are synthetic until T27 replaces them; the app labels them as synthetic (`apps/web/src/lib/run-labels.ts`, ADR-022).

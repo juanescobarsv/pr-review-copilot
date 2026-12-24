@@ -188,3 +188,11 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 - PR #70: `startDemoRun` (recorded sample only, no DB, budget, GitHub, model or CLI), per-client limit (`demo_rate_limit`, migration 0001), read-only pool option, OTLP off in demo, ADR-057. Tests trap fetch, http, https, net and spawn.
 - PR 3: banner, playground and run-page changes, e2e with `PUBLIC_DEMO=1` (`pnpm test:e2e:demo`), `serverEnv` needs no key in demo mode, README section, `docs/publish-demo.md`.
 - Not verified: the real Neon roles and Vercel deployment (owner steps), and CI (billing-blocked).
+
+## Audit fixes (2026-12-24)
+
+- The replayed coupon review was hand-written but shown as a recorded Haiku run. The app now labels it "Synthetic sample" in the playground, dashboard and run detail; a test ties the labels to `capturedFrom`. Its trace also named a tool that does not exist (`list_review_comments`), now `get_past_review_comments`.
+- README, case study, llms.txt and `/evals` lead with the held-out results and state two limits: one `claude -p` call per PR, not the tool loop, and a confidence filter the production engines do not apply. The dashboard says its latency and cost figures are seed data.
+- CI on main was red from a wall-clock assertion (206 ms against 200 ms). The bound is now 1.5 s; the quadratic case it guards against takes 3.8 to 15.9 s.
+- CI also runs the public-demo e2e suite. `cross-spawn` and `hono` updated in the lockfile; `pnpm audit --prod` is clean.
+- No model was run and no eval result changed.
