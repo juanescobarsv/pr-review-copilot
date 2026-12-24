@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { closeDb, getBudget, latestRun } from "../e2e/support/db";
+import { closeDb, getBudget, latestRun, SEED_RUNS } from "../e2e/support/db";
 
 test.afterAll(closeDb);
 
@@ -12,8 +12,10 @@ test("banner shows on every page and the dashboard reads seeded runs", async ({ 
   }
   await page.goto("/");
   await expect(page.getByTestId("run-row").first()).toBeVisible();
-  await page.getByTestId("run-row").first().getByRole("link").click();
-  await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/);
+  // By id: the newest row can be a failed run left by the main suite, which has no post panel.
+  const seeded = `/runs/${SEED_RUNS.couponCurrent}`;
+  await page.locator(`[data-testid="run-row"] a[href="${seeded}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`${seeded}$`));
   await expect(page.getByText(/disabled in the public demo/)).toBeVisible();
 });
 
