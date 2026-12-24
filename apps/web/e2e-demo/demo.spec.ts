@@ -7,7 +7,7 @@ test("banner shows on every page and the dashboard reads seeded runs", async ({ 
   for (const path of ["/", "/playground", "/evals"]) {
     await page.goto(path);
     await expect(page.getByTestId("demo-banner")).toHaveText(
-      "Public demo: read-only, recorded data",
+      "Public demo: read-only, no live model calls",
     );
   }
   await page.goto("/");
@@ -26,7 +26,10 @@ test("the playground replays the recorded sample and writes nothing", async ({ p
     await expect(page.getByLabel(hidden, { exact: true })).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Run review" }).click();
-  await expect(page.getByTestId("recorded-label")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("recorded-label")).toHaveText(
+    "Synthetic sample: hand-written review, replayed (no model call)",
+    { timeout: 20_000 },
+  );
   await expect(page.locator('article[data-severity="critical"]').first()).toBeVisible();
   await expect(page.getByTestId("run-link")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Post review" })).toHaveCount(0);

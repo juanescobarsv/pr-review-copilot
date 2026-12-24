@@ -107,7 +107,7 @@
       "t": 2900,
       "seq": 5,
       "turn": 2,
-      "tool": "list_review_comments",
+      "tool": "get_past_review_comments",
       "input": {}
     },
     {

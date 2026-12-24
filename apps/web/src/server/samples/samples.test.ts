@@ -4,6 +4,7 @@ import { computeChangedFiles } from "@prc/mcp-server/github";
 import { buildDiffIndex } from "@prc/shared";
 import { Recording } from "@prc/agent/recording";
 import { buildSamplesJson, SAMPLES_JSON } from "../../../scripts/build-samples";
+import { REPLAY_LABEL, SOURCE_LABEL } from "@/lib/run-labels";
 import { getSample, listSamples } from "./index";
 
 describe("samples module", () => {
@@ -43,6 +44,10 @@ describe("synthetic coupon recording", () => {
   it("parses as a synthetic Recording", () => {
     const parsed = Recording.parse(sample?.recording);
     expect(parsed.meta.capturedFrom).toBe("synthetic");
+    // The UI labels every replay as synthetic (lib/run-labels.ts). Change both together.
+    expect(listSamples().map((s) => s.capturedFrom)).toEqual(["synthetic"]);
+    expect(SOURCE_LABEL.recorded).toMatch(/synthetic/i);
+    expect(REPLAY_LABEL).toMatch(/synthetic/i);
     expect(parsed.events.filter((e) => e.type === "result")).toHaveLength(1);
   });
 

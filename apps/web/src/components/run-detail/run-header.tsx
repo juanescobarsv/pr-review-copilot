@@ -4,12 +4,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { StatusPill, Tag, type Tone } from "@/components/ui/status-pill";
 import { formatMs, formatPercent } from "@/lib/dashboard-stats";
+import { SOURCE_LABEL } from "@/lib/run-labels";
 
 const MODEL_LABEL: Record<ModelId, string> = {
   "claude-haiku-5-5": "Haiku 5.5",
   "claude-sonnet-5-5": "Sonnet 5.5",
 };
-const SOURCE_LABEL = { seed: "Seed data", recorded: "Recorded", live: "Live" } as const;
 const KEY_LABEL = { server: "Server key", byo: "Own key" } as const;
 const STATUS_LABEL: Record<string, string> = {
   running: "Running",

@@ -88,7 +88,7 @@ export default function Home(props: PageProps<"/">) {
       </div>
       <Suspense
         fallback={
-          <Skeleton label="Loading statistics" height="h-[374px] md:h-[356px] lg:h-[273px]" />
+          <Skeleton label="Loading statistics" height="h-[391px] md:h-[356px] lg:h-[273px]" />
         }
       >
         <Stats />

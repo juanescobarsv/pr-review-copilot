@@ -72,6 +72,8 @@ export function summarize(runs: readonly RunSummary[]): GroupStats {
 
 export interface DashboardStats {
   overall: GroupStats;
+  /** Counted runs that are invented seed data, not model calls. */
+  seedRuns: number;
   byModel: Record<ModelId, GroupStats>;
   /** Listed runs left out of every statistic, by reason. */
   excluded: { recorded: number; noModelCall: number; unfinished: number };
@@ -89,6 +91,7 @@ export function dashboardStats(runs: readonly RunSummary[], now: number): Dashbo
   }
   return {
     overall: summarize(counted),
+    seedRuns: counted.filter((r) => r.source === "seed").length,
     byModel: {
       "claude-haiku-5-5": summarize(counted.filter((r) => r.model === "claude-haiku-5-5")),
       "claude-sonnet-5-5": summarize(counted.filter((r) => r.model === "claude-sonnet-5-5")),

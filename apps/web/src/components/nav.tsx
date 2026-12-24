@@ -85,7 +85,6 @@ export function Nav() {
       </nav>
       <div className="hidden border-t border-line px-3 py-3 md:block">
         <ThemeToggle />
-        <p className="mt-3 text-2xs text-fg-3">Private demo · not indexed</p>
       </div>
       <GoShortcuts links={NAV_LINKS} />
     </header>

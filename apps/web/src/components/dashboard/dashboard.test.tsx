@@ -1,7 +1,14 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BudgetStatus, RunSummary } from "@prc/shared";
-import { BudgetTile, RunsSection, SectionError, Skeleton } from "./dashboard";
+import {
+  BudgetTile,
+  Comparison,
+  LatencyCostPanel,
+  RunsSection,
+  SectionError,
+  Skeleton,
+} from "./dashboard";
 import { BarChart } from "./bar-chart";
 
 afterEach(cleanup);
@@ -61,6 +68,34 @@ describe("dashboard components", () => {
       "aria-current",
       "true",
     );
+  });
+
+  it("says when the statistics come from synthetic seed runs", () => {
+    const now = Date.now();
+    const seed = [run({}), run({ id: "r2" })];
+    const { unmount } = render(
+      <>
+        <LatencyCostPanel runs={seed} now={now} />
+        <Comparison runs={seed} now={now} />
+      </>,
+    );
+    expect(screen.getByText("2 synthetic seed runs")).toBeInTheDocument();
+    expect(screen.getByText(/2 of the 2 runs counted here are synthetic/)).toBeInTheDocument();
+    unmount();
+    const live = [run({ source: "live" })];
+    render(
+      <>
+        <LatencyCostPanel runs={live} now={now} />
+        <Comparison runs={live} now={now} />
+      </>,
+    );
+    expect(screen.getByText("1 finished runs")).toBeInTheDocument();
+    expect(screen.queryByText(/counted here are synthetic/)).toBeNull();
+  });
+
+  it("labels a replayed run as a synthetic sample", () => {
+    render(<RunsSection runs={[run({ source: "recorded" })]} filter={null} now={Date.now()} />);
+    expect(screen.getByText("Synthetic sample")).toBeInTheDocument();
   });
 
   it("empty filter result uses an empty state with a link", () => {
