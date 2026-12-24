@@ -353,6 +353,9 @@ describe("cut rows are visible", () => {
 });
 
 describe("neutralization is linear on pathological input", () => {
+  // A quadratic scan of these payloads takes several seconds; linear code takes well under 200 ms on
+  // a laptop but has reached 206 ms on a shared CI runner. The bound sits between the two.
+  const LINEAR_MS = 1_500;
   const FFFD = String.fromCharCode(0xfffd);
   const timed = <T>(fn: () => T): { ms: number; value: T } => {
     const t0 = performance.now();
@@ -368,15 +371,17 @@ describe("neutralization is linear on pathological input", () => {
     mixedLt: "<\r".repeat(100_000),
   };
 
-  it("neutralizeDelimiters and boundText stay under 200 ms", () => {
+  it("neutralizeDelimiters and boundText stay linear", () => {
     for (const [name, text] of Object.entries(payloads)) {
-      expect(timed(() => neutralizeDelimiters(text, NONCE)).ms, name).toBeLessThan(200);
-      expect(timed(() => boundText(text, NONCE, { maxBytes: 30_000 })).ms, name).toBeLessThan(200);
-      expect(timed(() => cutBytes(text, 10_000)).ms, name).toBeLessThan(200);
+      expect(timed(() => neutralizeDelimiters(text, NONCE)).ms, name).toBeLessThan(LINEAR_MS);
+      expect(timed(() => boundText(text, NONCE, { maxBytes: 30_000 })).ms, name).toBeLessThan(
+        LINEAR_MS,
+      );
+      expect(timed(() => cutBytes(text, 10_000)).ms, name).toBeLessThan(LINEAR_MS);
     }
   });
 
-  it("tools stay under 200 ms on the same content", async () => {
+  it("tools stay linear on the same content", async () => {
     const files = new Map(Object.entries(payloads).map(([k, v]) => [`${k}.txt`, v] as const));
     const call = await connect(fx(files));
     for (const name of Object.keys(payloads)) {
@@ -384,7 +389,7 @@ describe("neutralization is linear on pathological input", () => {
       const r = await call("get_file_content", { path: `${name}.txt` });
       const ms = performance.now() - t0;
       expect(r.isError, name).toBe(false);
-      expect(ms, name).toBeLessThan(200);
+      expect(ms, name).toBeLessThan(LINEAR_MS);
     }
   });
 });
