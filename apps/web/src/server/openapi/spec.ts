@@ -45,7 +45,7 @@ export function buildOpenApi(): Record<string, unknown> {
       title: "PR Review Copilot API",
       version: "1.0.0",
       description:
-        "Private demo API. Pull request content is untrusted data. The BYO key is write-only: it is never stored or returned.",
+        "PR Review Copilot API. Pull request content is untrusted data. The BYO key is write-only: it is never stored or returned.",
     },
     paths: {
       "/api/runs": {

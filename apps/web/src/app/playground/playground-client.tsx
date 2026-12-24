@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ModelId, ReviewResult, type BudgetStatus, type ReviewRunRequestInput } from "@prc/shared";
+import { REPLAY_LABEL } from "@/lib/run-labels";
 import { useRunStream, type RunViewState } from "@/lib/run-stream";
 import { RunTracePanel, formatCost } from "@/components/run";
 import { ReviewResultView } from "@/components/review";
@@ -61,7 +62,7 @@ function FinishedRun({
               data-testid="recorded-label"
               className="inline-block rounded-tag border border-line-strong px-1.5 py-px text-2xs text-fg-2"
             >
-              Recorded run (replayed, no model call)
+              {REPLAY_LABEL}
             </p>
           )}
           {state.runId !== null && !demo && (
@@ -171,7 +172,8 @@ export function PlaygroundClient({ samples, budget, demo = false }: PlaygroundCl
         >
           {demo ? (
             <p className="text-xs text-fg-2" data-testid="demo-replay-note">
-              Public demo: only the recorded sample pull requests replay here. No live review runs.
+              Public demo: only the synthetic sample replays here (a hand-written review). No live
+              review runs.
             </p>
           ) : (
             <BudgetLine budget={budget} />
@@ -254,7 +256,7 @@ export function PlaygroundClient({ samples, budget, demo = false }: PlaygroundCl
                   disabled={form.source === "url"}
                   onChange={(e) => set("mode", e.target.value === "live" ? "live" : "recorded")}
                 >
-                  <option value="recorded">Recorded (free, replayed)</option>
+                  <option value="recorded">Replay (free, synthetic sample)</option>
                   <option value="live">Live (calls the model)</option>
                 </select>
               </label>
@@ -325,7 +327,7 @@ export function PlaygroundClient({ samples, budget, demo = false }: PlaygroundCl
         {idle && (
           <EmptyState title="No run yet" testId="playground-empty">
             {demo
-              ? "Pick a sample and replay its recorded review. The trace and findings appear here."
+              ? "Replay the sample's hand-written review. The trace and findings appear here."
               : "Pick a sample and run a review. The trace, findings and posting controls appear here."}
           </EmptyState>
         )}

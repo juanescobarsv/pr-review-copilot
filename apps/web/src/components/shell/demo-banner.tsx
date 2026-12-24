@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { isPublicDemo } from "@/lib/demo/mode";
 
-export const DEMO_BANNER_TEXT = "Public demo: read-only, recorded data";
+export const DEMO_BANNER_TEXT = "Public demo: read-only, no live model calls";
 
 /** Read per request: under cacheComponents a build-time read would bake the mode into the page. */
 export async function DemoBanner() {

@@ -10,6 +10,7 @@ import {
   type GroupStats,
   type RunKind,
 } from "@/lib/dashboard-stats";
+import { SOURCE_LABEL } from "@/lib/run-labels";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Panel } from "@/components/ui/panel";
 import { RiskMeter } from "@/components/ui/risk-meter";
@@ -26,7 +27,6 @@ const MODEL_LABEL: Record<ModelId, string> = {
 const MODELS = ModelId.options;
 const SERIES = { "claude-haiku-5-5": "haiku", "claude-sonnet-5-5": "sonnet" } as const;
 
-const SOURCE_LABEL = { seed: "Seed data", recorded: "Recorded", live: "Live" } as const;
 const STATUS: Record<string, { tone: Tone; icon: string; label: string }> = {
   running: { tone: "accent", icon: "…", label: "Running" },
   succeeded: { tone: "good", icon: "✓", label: "Succeeded" },
@@ -174,13 +174,21 @@ function chartData(
   });
 }
 
+/** Says so wherever the statistics come from invented seed runs instead of model calls. */
+const statRunsLabel = (runs: number, seed: number): string =>
+  seed === 0
+    ? `${runs} finished runs`
+    : seed === runs
+      ? `${runs} synthetic seed runs`
+      : `${runs} finished runs, ${seed} synthetic`;
+
 /** The two bar charts, in the "Latency and cost" panel next to the budget. */
 export function LatencyCostPanel({ runs, now }: { runs: RunSummary[]; now: number }) {
   const s = dashboardStats(runs, now);
   return (
     <Panel
       title="Latency and cost"
-      meta={`${s.overall.runs} finished runs`}
+      meta={statRunsLabel(s.overall.runs, s.seedRuns)}
       className="lg:col-span-3"
     >
       <div className="grid gap-5 sm:grid-cols-2">
@@ -220,9 +228,20 @@ export function Comparison({ runs, now }: { runs: RunSummary[]; now: number }) {
         <Stat label="Cache-read share" value={formatPercent(s.overall.cacheShare)} />
       </StatGroup>
       <p className="text-xs text-fg-2">
-        Based on {s.overall.runs} finished runs that called the model (seed data included, labelled
-        in the table). Left out: {ex.recorded} recorded, {ex.noModelCall} refused or failed before a
-        model call (for example budget exceeded), {ex.unfinished} running, orphaned or cancelled.
+        {s.seedRuns > 0 && (
+          <>
+            <strong className="font-medium text-fg">
+              {s.seedRuns} of the {s.overall.runs} runs counted here are synthetic seed data
+            </strong>
+            : their latency and cost are invented, not measured. Measured values are on the{" "}
+            <Link href="/evals" className="underline underline-offset-2">
+              Evals page
+            </Link>
+            .{" "}
+          </>
+        )}
+        Left out: {ex.recorded} synthetic sample replays, {ex.noModelCall} refused or failed before
+        a model call (for example budget exceeded), {ex.unfinished} running, orphaned or cancelled.
       </p>
       <Panel title="Haiku versus Sonnet" flush>
         <DataTable

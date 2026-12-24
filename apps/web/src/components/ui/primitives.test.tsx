@@ -199,7 +199,7 @@ describe("ToolCallWaterfall", () => {
     { seq: 1, turn: 1, tool: "get_pr_overview", state: "ok" as const, durationMs: 200 },
     { seq: 2, turn: 2, tool: "get_pr_diff", state: "ok" as const, durationMs: 300 },
     { seq: 3, turn: 2, tool: "get_file_content", state: "ok" as const, durationMs: 100 },
-    { seq: 4, turn: 3, tool: "list_review_comments", state: "running" as const },
+    { seq: 4, turn: 3, tool: "get_past_review_comments", state: "running" as const },
   ];
 
   it("starts same-turn calls together and the next turn after the slowest", () => {
