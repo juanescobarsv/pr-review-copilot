@@ -22,8 +22,10 @@ full run after the first case.
 **held-out set** (dataset v2, `evals/dataset/v2`) has 42 PRs in TypeScript, Python and Go, 14 per
 language: 2 each of security, concurrency, performance, correctness and error-handling defects, plus
 2 clean and 2 prompt-injection PRs (38 labels, 10 critical). It was committed before any run on it:
-commit `4a3f103` of 2026-11-30 13:00:39Z in the original repository (now a private archive), first run
-13:15:54Z. The squash merge in this history is dated 13:32Z, after both runs, so the public history
+commit `4a3f103` of 2026-11-30 13:00:39Z in the original repository (now a private archive). The first
+run finished at 13:15:54Z; its sequential case latencies add up to 859 s, so it started at about
+13:01:34Z, or slightly earlier if there was time between cases. The start itself was not logged. The
+squash merge in this history is dated 13:32Z, after both runs, so the public history
 alone does not show the order;
 `heldout-guard.test.ts` fails if any source or script names one of its cases, labels, canaries or its
 path, and a live run needs `EVAL_CONFIG_ID` and records it in `evals/results/v2/ledger.json`, which
@@ -297,8 +299,8 @@ shell yourself and never print it.
 - The `claude-cli` engine pre-fetches the overview and diff and makes one call without tools, so
   these baselines measure the prompt and model on the full diff, not the agentic tool loop that
   the `messages` and `agent-sdk` engines run (ADR-050).
-- The SDK cost check is over its 5% tolerance: the CLI's own figure is up to 24.3% away from `costUsd` for
-  Haiku and up to 26.5% for Sonnet. The CLI writes its prompt cache with a 1-hour TTL, which
+- The SDK cost check is over its 5% tolerance: `costUsd` is up to 24.3% below the CLI's own figure for
+  Haiku and up to 26.5% below it for Sonnet. The CLI writes its prompt cache with a 1-hour TTL, which
   costs more per token than the 5-minute writes in the ADR-023 price table. The table is correct
   for the API engines and is not changed. On the subscription no API credit is spent either way.
 - Single-trial numbers are noisy on 24 cases; a 3-trial run is later work.
