@@ -14,7 +14,7 @@ A GitHub-integrated review agent on the Claude Agent SDK: a custom MCP server fe
 
 - **Who hurts:** small teams (2-10 engineers) where PRs queue behind one senior reviewer, whose first pass goes to mechanical defects (missing `await`, unvalidated input, missing tests) instead of design.
 - **How much:** no outside statistics are claimed. The hypothesis is tested by this project's own numbers: a first pass that finds >= 60% of seeded defects in under 60 s for <= $0.05 is cheap next to reviewer time. Review bots fail on noise and unknown quality, so the eval suite is a product feature.
-- **Why now:** the Agent SDK and MCP make a repo-aware agent a small TypeScript codebase. The 2026-11-27 market scan (evidence quality MIXED) ranks agents and tool calling #1, evals #2, LLM integration with structured output #4, MCP and agent SDKs #5, TypeScript full-stack with streaming UI #6, observability and guardrails #9. This project is the portfolio's coverage for those. RAG (#3) is left to another project.
+- **Why now:** the Agent SDK and MCP make a repo-aware agent a small TypeScript codebase. RAG is out of scope.
 - **Readers:** engineers and reviewers the owner explicitly grants access to. Nothing is public.
 
 ## Users & primary flows (3 max; each becomes an e2e test)
@@ -128,9 +128,9 @@ Seed: 12 runs, one eval run per model, and the sandbox PR "Add coupon redemption
 
 If the budget is spent or time is short, step 3 plays the recorded run, labelled as such.
 
-## Constraints (budget, rate limits, data privacy; repo PRIVATE, deployment protected)
+## Constraints (budget, rate limits, data privacy)
 
-- **Privacy (CLAUDE.md PRIVACY wins):** the project repo and the sandbox repo are created `--private` only. Vercel Deployment Protection stays ON for all deployments, no custom domain, `scripts/verify-private.sh <url>` after each deploy. No gists, Pages, externally hosted badges or analytics. PR content goes only to the Anthropic API and Neon. Review output leaves the app only as a review on an allowlisted repo that the server confirms is private. OTLP export is off unless the owner sets an endpoint. Pages send `noindex`.
+- **Privacy:** the sandbox repo is private. The project started behind Vercel Deployment Protection; since 2026-12 the repo is public and the demo is read-only (ADR-056). PR content goes only to the Anthropic API and Neon. Review output leaves the app only as a review on an allowlisted repo that the server confirms is private. OTLP export is off unless the owner sets an endpoint. Private deployments send `noindex`.
 - **Access model:** Vercel Deployment Protection is the only auth boundary; there is no in-app auth. e2e (fixture GitHub adapter plus recorded engine events) and Lighthouse run against a local production build in CI, so no Protection Bypass secret is created. The live Agent SDK path is covered by the eval suite.
 - **Budget:** server key limited to $3 and 40 runs per day (`DAILY_BUDGET_USD`, `DAILY_RUN_LIMIT`), $0.75 per run. BYO-key runs are metered but not budgeted. CI runs an 8-case smoke subset on every PR (<= $0.50) and the full single-trial Haiku suite only when agent, prompt or tool paths change (<= $1.50). The published 3-trial numbers for both models run on demand (about $25 at target costs).
 - **Rate limits:** <= 25 GitHub requests per review, cached by head SHA; eval runner concurrency 4 with backoff.
@@ -139,7 +139,7 @@ If the budget is spent or time is short, step 3 plays the recorded run, labelled
 - **Secrets:** `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` (fine-grained, scoped to the sandbox repo: contents read, pull requests read/write), `DATABASE_URL`, `GITHUB_POST_ALLOWLIST`. Injected with `scripts/inject-env.sh`; `.env.example` committed.
 - **Assumptions to record as ADRs:** no in-app auth; fine-grained PAT instead of a GitHub App; a separate private sandbox repo for seeded PRs; custom Vitest eval runner over promptfoo; deterministic location-plus-category matching; prices for both model IDs are UNVERIFIED, so cost targets are re-baselined after the first eval run; agent runtime chosen by the spike.
 
-## Interview talking points (3 trade-offs)
+## Trade-offs
 
 1. **Tool design: six narrow, PR-bound, read-only tools vs a generic GitHub tool or a cloned repo with a shell.** Narrow tools cap output size, cost and injection blast radius and are unit-testable against fixtures. The price is weaker cross-file reasoning and more turns. The same server runs in-process for the app and over stdio for Claude Code.
 2. **Eval methodology: deterministic location-plus-category matching on planted defects vs an LLM judge on real PRs.** Deterministic scoring is cheap, reproducible and CI-gateable, but it penalizes valid unlabelled findings, and planted bugs are easier than real ones. Thirty labels give wide confidence intervals, hence 3 trials and a regression gate instead of an absolute bar in CI.

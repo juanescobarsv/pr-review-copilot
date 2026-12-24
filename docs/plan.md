@@ -520,7 +520,7 @@ Checked: no cycles (every dependency points to a lower task ID); no two tasks in
 - The dataset validator moved from part B to part A, with a `complete` flag, so Wave 1 cases are validated as they land.
 - Posting eligibility requires a token only in Octokit mode; otherwise flow 2 could not pass with the fixture writer.
 - Lighthouse and LCP had no build owner and are now assigned to Harden explicitly; coverage thresholds are assigned to T03, T18 and T19.
-- Against the market notes: agents and tool calling, evals, structured output, MCP and streaming UI each map to tasks. If T01 ends in outcome C, production does not run the Agent SDK, and that showcase rests on the eval suite, local runs and the stdio MCP server; this is listed as a risk in the architecture.
+- If T01 ends in outcome C, production does not run the Agent SDK, and that showcase rests on the eval suite, local runs and the stdio MCP server; this is listed as a risk in the architecture.
 
 ## v1.1 (enhancement release, 2026-11-28)
 
