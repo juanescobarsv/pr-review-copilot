@@ -49,6 +49,8 @@ jobs:
       - run: pnpm --filter @prc/web exec playwright install --with-deps chromium
       # globalSetup creates, migrates and seeds its own database on the same server.
       - run: pnpm test:e2e
+      # The mode that is deployed publicly (PUBLIC_DEMO=1), on the same build.
+      - run: pnpm --filter @prc/web test:e2e:demo
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
