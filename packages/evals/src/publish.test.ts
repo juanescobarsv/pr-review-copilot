@@ -81,9 +81,9 @@ describe("badge", () => {
 
   it("shows Haiku F1 from the summary, green only when recall and precision meet the targets", () => {
     const good = badgeFor(summary([result("a")]));
-    expect(good).toMatchObject({ message: "haiku F1 100%", color: "#2e7d32" });
+    expect(good).toMatchObject({ message: "haiku dev-set F1 100%", color: "#2e7d32" });
     const bad = badgeFor(summary([result("a", { predictions: 4 })]));
-    expect(bad.message).toBe("haiku F1 40%");
+    expect(bad.message).toBe("haiku dev-set F1 40%");
     expect(bad.color).toBe("#c25e00");
   });
 
@@ -240,7 +240,7 @@ describe("publish", () => {
       source: "evals/results/v1/claude-haiku-5-5.json",
     });
     expect(await readFile(join(root, "docs", "badges", "evals.svg"), "utf8")).toContain(
-      "haiku F1 100%",
+      "haiku dev-set F1 100%",
     );
     expect(await readFile(join(root, "docs", "evals.md"), "utf8")).toMatch(
       /claude-sonnet-5-5 \| PENDING/,

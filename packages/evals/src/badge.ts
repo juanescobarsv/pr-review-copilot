@@ -12,7 +12,7 @@ export interface Badge {
 }
 
 /**
- * The badge for the published Haiku result: F1 and whether recall and precision meet the PRD
+ * The badge for the published Haiku dev-set (v1) result: unfiltered F1 and whether recall and precision meet the PRD
  * targets, or "baseline pending" when no real result is published. Never takes a hand-written
  * number: the input is a validated summary.
  */
@@ -24,7 +24,7 @@ export function badgeFor(haiku: EvalRunSummary | null): Badge {
   const met = m.recall >= t.recall && m.precision >= t.precision;
   return {
     label: BADGE_LABEL,
-    message: `haiku F1 ${(m.f1 * 100).toFixed(0)}%`,
+    message: `haiku dev-set F1 ${(m.f1 * 100).toFixed(0)}%`,
     color: met ? COLORS.met : COLORS.missed,
   };
 }
