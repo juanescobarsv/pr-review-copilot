@@ -73,6 +73,16 @@
               }
             }
           },
+          "422": {
+            "description": "Public demo only: the request has no recorded example to replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited or daily budget exhausted.",
             "content": {
@@ -85,6 +95,16 @@
           },
           "500": {
             "description": "The run could not be started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The review engine is not configured or the budget guard is unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -295,6 +315,9 @@
               "baseSha": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+              },
+              "repoPrivate": {
+                "type": "boolean"
               },
               "fileCount": {
                 "type": "integer",
