@@ -9,6 +9,7 @@ import {
 } from "@prc/shared";
 import {
   cleanSuggestion,
+  couldEscapeFence,
   neutralizeInline,
   neutralizeMarkdown,
   revealHiddenChars,
@@ -47,9 +48,9 @@ function lineComment(c: ReviewComment): string {
     const head = `**${c.severity.toUpperCase()} (${c.category}): ${title}**`;
     return `${head}\n\n${neutralizeMarkdown(c.body, { keepCode })}`;
   };
-  const sug = c.suggestion === undefined ? null : cleanSuggestion(c.suggestion);
-  const block = sug === null ? "" : `\n\n${suggestionBlock(sug)}`;
   const full = prose(true);
+  const sug = c.suggestion === undefined ? null : cleanSuggestion(c.suggestion);
+  const block = sug === null || couldEscapeFence(full, sug) ? "" : `\n\n${suggestionBlock(sug)}`;
   if (full.length + block.length <= MAX_COMMENT_CHARS) return full + block;
   // Too long with the suggestion: keep the prose and drop the suggestion.
   if (full.length <= MAX_COMMENT_CHARS) return full;

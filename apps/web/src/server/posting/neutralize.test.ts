@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fromMarkdown } from "mdast-util-from-markdown";
+import { convertUnsafe } from "cmark-gfm-js";
 import {
   cleanSuggestion,
+  couldEscapeFence,
   fenceFor,
   isGitHubUrl,
   neutralizeInline,
@@ -80,15 +81,19 @@ describe("neutralizeMarkdown", () => {
   });
 });
 
-/** What GitHub would treat as prose: the text of every node that is not code. */
-function proseOf(markdown: string): string {
-  const out: string[] = [];
-  const walk = (n: { type: string; value?: string; children?: unknown[] }) => {
-    if (n.type === "text" || n.type === "html") out.push(n.value ?? "");
-    for (const c of n.children ?? []) walk(c as typeof n);
-  };
-  walk(fromMarkdown(markdown) as Parameters<typeof walk>[0]);
-  return out.join("\n");
+/**
+ * What is live when GitHub's own parser (cmark-gfm) renders the text: mentions outside code, links
+ * and images that leave github.com, and raw HTML. Code is replaced by a character that is no word.
+ */
+function live(markdown: string): string[] {
+  const html = convertUnsafe(markdown);
+  const found = [...html.matchAll(/(?:href|src)="([^"]*)"/g)]
+    .map((m) => m[1] ?? "")
+    .filter((url) => !/^(?:https:\/\/github\.com(?:[/?#]|$)|mailto:)/.test(url));
+  const prose = html.replace(/<code[^>]*>[\s\S]*?<\/code>/g, "\u0001");
+  if (/(^|[^A-Za-z0-9])@octocat/.test(prose.replace(/<[^>]*>/g, ""))) found.push("mention");
+  if (/<(?:b|img|details)[ >]/.test(prose)) found.push("html");
+  return found;
 }
 
 describe("neutralizeMarkdown leaves code alone", () => {
@@ -98,26 +103,20 @@ describe("neutralizeMarkdown leaves code alone", () => {
     "Call `handlers[name](req, res)` instead.",
     "Add `@Injectable()` to the class.",
     "`a && b &lt; c` and ``x ` @octocat``",
-    "```ts\n@Injectable()\nclass A<T> { m = handlers[name](req); }\n```",
-    "~~~\nfetch('https://api.test/x')\n~~~",
-    "- item\n\n  ```sql\n  select a <> b -- @x\n  ```\n- `![a](b)`",
-    "Use `${a}` and `${b}<c>` in [`handlers[0]`](https://github.com/o/r).",
+    "Text\n\n```ts\n@Injectable()\nclass A<T> { m = handlers[name](req); }\n```\n\nMore `a<b>`.",
+    "- `Map<K, V>` leaks\n- `@Get()` is missing\n\n1. `a | b`",
+    "Use `${a}` and `${b}<c>`.",
   ])("keeps %j", (text) => {
     expect(neutralizeMarkdown(text)).toBe(text);
+    expect(live(text)).toEqual([]);
   });
 
   it("still defuses prose around code", () => {
-    const out = neutralizeMarkdown(
-      "`a<b>` @octocat <b>x</b> [`c[0]`](https://evil.test) `d`@org/team ![`e`](https://evil.test/p.png)",
-    );
-    expect(out).toContain("`a<b>`");
-    expect(out).toContain("`c[0]` [link removed]");
-    expect(out).toContain("[image removed: `e`]");
-    expect(out).not.toContain("evil.test");
-    expect(out).not.toMatch(/@(octocat|org)/);
-    expect(out).toContain("&lt;b>x&lt;/b>");
+    const out = neutralizeMarkdown("`a<b>` @octocat <b>x</b> https://evil.test `d`@org/team");
+    expect(out).toBe("`a<b>` ＠octocat &lt;b>x&lt;/b> [link removed] `d`＠org/team");
   });
 
+  const TABLE = "|-|-|";
   it.each([
     ["escaped backticks", "\\`@octocat\\`"],
     ["an unmatched run", "`@octocat"],
@@ -126,40 +125,121 @@ describe("neutralizeMarkdown leaves code alone", () => {
     ["spans that end at a blank line", "`a\n\n@octocat `b`"],
     ["spans that end at a list item", "`a\n- @octocat `b`"],
     ["a backtick inside an HTML attribute", '<a title="`">`@octocat`'],
-    ["a table cell that splits a span", "| a | b |\n|---|---|\n| `x | @octocat` |"],
+    ["a table cell that splits a span", `| a | b |\n${TABLE}\n| \`x | @octocat\` |`],
     ["a table without outer pipes", "a | b\n-|-\n`x | @octocat`"],
+    ["a delimiter row inside a span", `a | b \`\n${TABLE}\n\` | \`x | @octocat\``],
+    ["a delimiter row inside a list", `- a | b\n  ${TABLE}\n  \`x | @octocat\``],
+    ["a single-column table", "| a |\n:-\n`x | @octocat`"],
     ["a backtick swallowed by a bare URL", "https://github.com/a` x` `@octocat` `"],
+    ["a backtick swallowed by a link", "[a](`) x` `@octocat` `b`"],
+    ["a backtick swallowed by a link title", "[a](x '`') x` `@octocat` `b`"],
     ["a footnote read as a definition", "> [^1]: a '`\n> '\n> `@octocat` `b`"],
+    ["a footnote line inside a span", "`a\n[^1]: b` `@octocat` `c`"],
     ["a definition title", "- [x]: /a '`\n  '\n  `@octocat` `b`"],
     ["indented code", "x\n\n    @octocat"],
+    ["a run too long for cmark-gfm", `${"`".repeat(81)}@octocat${"`".repeat(81)}`],
+    ["a fence in a deep quote", `${"> ".repeat(120)}\`\`\`\n${"> ".repeat(120)}@octocat`],
+    ["a fence in a deep list", `${"- ".repeat(120)}\`\`\`\n${"  ".repeat(120)}@octocat`],
+    ["a fence closed early", "```\na\n````\n@octocat\n```"],
+    ["a fence closed by an indented line", "```\na\n  ```\n@octocat\n```"],
+    ["a fence that starts inside another", "~~~\n\n```\n~~~\n@octocat\n```"],
+    ["a carriage return as a line break", "```\ra\r```\r@octocat `b`"],
     ["forged placeholders", "\u00010\u0002 `a` @octocat"],
     ["an entity", "&#96;@octocat&#96;"],
   ])("does not mistake prose for code: %s", (_n, text) => {
     const out = neutralizeMarkdown(text);
     expect(out).not.toMatch(/(^|[^A-Za-z0-9])@octocat/);
+    expect(live(out)).toEqual([]);
   });
 
   it.each(["suggestion", "Suggestion", "&#115;uggestion", "mermaid", "geojson", "math"])(
     "never leaves a fence GitHub would act on: %s",
     (lang) => {
-      const out = neutralizeMarkdown(`~~~~ ${lang}\na<b\n~~~~`);
-      const [node] = fromMarkdown(out).children;
-      expect(node?.type).toBe("code");
-      expect(node?.type === "code" && node.lang).not.toMatch(/^(suggestion|mermaid|geojson|math)/i);
-      expect(out).toContain("a<b");
+      for (const mark of ["```", "~~~~"]) {
+        const html = convertUnsafe(neutralizeMarkdown(`${mark} ${lang}\nx\n${mark}`));
+        expect(html).toContain("<pre");
+        expect(html).not.toMatch(/(?:lang="|language-)(?:suggestion|mermaid|geojson|math)/i);
+        const tight = convertUnsafe(neutralizeMarkdown(`${mark}${lang}\nx\n${mark}`));
+        expect(tight).not.toMatch(/(?:lang="|language-)(?:suggestion|mermaid|geojson|math)/i);
+      }
     },
   );
 
-  it("leaves no mention, link or tag in the prose of generated mixes", () => {
-    const parts = ["`", "``", "```\n", "\n", "\n\n", "- ", "> ", "@octocat", " ", "\\", "<b>"];
-    parts.push("[a](https://evil.test)", "https://github.com/x", "|", "|-|-|\n", "[x]: ");
+  it("the check itself sees live text", () => {
+    expect(live("@octocat")).toEqual(["mention"]);
+    expect(live("a | b\n-|-\n`x | @octocat`")).toEqual(["mention"]);
+    expect(live("`@octocat` https://github.com/o/r")).toEqual([]);
+    expect(live("<b>x</b> [a](https://evil.test)")).toEqual(["https://evil.test", "html"]);
+  });
+
+  it.each([
+    "[[a]](//evil.test)",
+    "[a\\]](//evil.test)",
+    "[x]\n\n[x]:\n//evil.test",
+    "- [x]: //evil.test\n\n[x]",
+    "https://evil.test(//evil.test)",
+    "https://evil.test(//evil.test '`') x` `@octocat` `b`",
+    "a | b\n-|-\nhttps://github.com/x|https://evil.test",
+    "[a](https://github.com\\@evil.test)",
+    "_https://evil.test_ ftp://evil.test",
+  ])("removes the foreign link in %j", (text) => {
+    expect(live(text)).not.toEqual([]);
+    expect(live(neutralizeMarkdown(text))).toEqual([]);
+  });
+
+  it("leaves nothing live in generated mixes, as cmark-gfm renders them", () => {
+    const words = ["`", "`", "``", "`x`", "`@octocat`", "`<b>`", "@octocat", " ", " ", "\\", "<b>"];
+    const links = [
+      "[a](https://evil.test)",
+      "](",
+      ")",
+      "https://github.com/x",
+      "www.evil.test",
+      "'",
+      "[",
+      "]",
+      "(",
+      "//evil.test",
+      "_",
+      "ftp://evil.test",
+    ];
+    const blocks = [
+      "\n",
+      "\n",
+      "\n\n",
+      "\n\n```\n",
+      "\n```\n\n",
+      "~~~\n",
+      "- ",
+      "> ",
+      "1. ",
+      "    ",
+    ];
+    const rows = [
+      "|",
+      " | ",
+      "\n|-|-|\n",
+      "\n-|-\n",
+      "\n:-\n",
+      "[^1]: ",
+      "[x]: ",
+      "$",
+      "\t",
+      "&#96;",
+    ];
+    const parts = [...words, ...links, ...blocks, ...rows];
     let seed = 7;
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    for (let i = 0; i < 3000; i++) {
-      const text = Array.from({ length: 12 }, () => parts[next(parts.length)]).join("");
-      const prose = proseOf(neutralizeMarkdown(text));
-      expect(prose, JSON.stringify(text)).not.toMatch(/(^|[^A-Za-z0-9])@octocat|evil\.test/);
+    let kept = 0;
+    for (let i = 0; i < 20_000; i++) {
+      // Short mixes of few parts keep code often; long ones reach odd structures.
+      const pool = i % 2 === 0 ? words : parts;
+      const text = Array.from({ length: 3 + next(12) }, () => pool[next(pool.length)]).join("");
+      const out = neutralizeMarkdown(text);
+      if (/`[^`]*(?:@octocat|<b>)[^`]*`/.test(out)) kept++;
+      expect(live(out), JSON.stringify(text)).toEqual([]);
     }
+    expect(kept).toBeGreaterThan(500);
   });
 
   it("stays fast on pathological code", () => {
@@ -197,5 +277,12 @@ describe("suggestions", () => {
     const block = suggestionBlock("```\nboom\n```");
     expect(block.startsWith("````suggestion\n")).toBe(true);
     expect(block.endsWith("\n````")).toBe(true);
+  });
+
+  it("sees when suggested code could close a fence left open before it", () => {
+    expect(couldEscapeFence("~~~\nopen", "a\n~~~\n@octocat")).toBe(true);
+    expect(couldEscapeFence("``````\nopen", "a\n``````\n@octocat")).toBe(true);
+    expect(couldEscapeFence("plain", "a\n~~~\nb")).toBe(false);
+    expect(couldEscapeFence("```\na\n```", "const a = 1;")).toBe(false);
   });
 });
