@@ -21,3 +21,25 @@ describe("handlePost origin check", () => {
     expect(viaHost.status).toBe(400);
   });
 });
+
+describe("handlePost body limit", () => {
+  it("stops reading a body that never ends", async () => {
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent += 1024;
+        // Ends far above the limit, so a handler that buffers everything fails instead of hanging.
+        if (sent > 1024 * 1024) c.close();
+        else c.enqueue(new Uint8Array(1024).fill(0x20));
+      },
+    });
+    const request = new Request("http://localhost:3000/api/runs/x/post", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000" },
+      body,
+      duplex: "half",
+    } as RequestInit);
+    expect((await handlePost(request, "x", deps)).status).toBe(400);
+    expect(sent).toBeLessThan(16 * 1024);
+  });
+});

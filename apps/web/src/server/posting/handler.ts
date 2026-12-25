@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { originOf } from "@/server/origin";
+import { readCappedText } from "@/server/run/body";
 import type { PostRefusal } from "./reasons";
 import { postReview, type PostDeps, type PostOutcome } from "./service";
 
-const MAX_BODY_BYTES = 4096;
+const MAX_BODY_CHARS = 4096;
 
 const PostBody = z.object({
   commentIdxs: z.array(z.number().int().min(0)).max(50),
@@ -59,14 +60,14 @@ export async function handlePost(
       403,
     );
   }
-  let raw: string;
+  let raw: string | null;
   try {
-    raw = await request.text();
+    raw = await readCappedText(request, MAX_BODY_CHARS);
   } catch {
     return json({ ok: false, reason: "bad_request", message: "The request body is invalid." }, 400);
   }
   let body: z.infer<typeof PostBody> | undefined;
-  if (raw.length <= MAX_BODY_BYTES) {
+  if (raw !== null) {
     try {
       const parsed = PostBody.safeParse(JSON.parse(raw));
       if (parsed.success) body = parsed.data;

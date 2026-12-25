@@ -171,4 +171,16 @@ describe("rate limiters", () => {
     expect(await broken.allow("k")).toBe(false);
     expect(fallback.allow).toHaveBeenCalledTimes(1);
   });
+
+  it("a failed cleanup does not let an over-limit client through", async () => {
+    const fallback = { allow: vi.fn().mockResolvedValue(true) };
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ count: DEMO_LIMIT + 1 }] })
+      .mockRejectedValueOnce(new Error("permission denied"));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    expect(await postgresLimiter({ execute } as never, fallback).allow("k")).toBe(false);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(fallback.allow).not.toHaveBeenCalled();
+  });
 });

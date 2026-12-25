@@ -74,9 +74,12 @@ export function postgresLimiter(db: Db, fallback: RateLimiter, limit = DEMO_LIMI
         const count = Number(res.rows[0]?.count);
         if (Number.isNaN(count)) return fallback.allow(key);
         if (Math.random() < 0.02) {
-          await db.execute(
-            sql`delete from demo_rate_limit where window_start < now() - interval '1 hour'`,
-          );
+          // Housekeeping only: a failure must not replace the count with the fallback's answer.
+          await db
+            .execute(
+              sql`delete from demo_rate_limit where window_start < now() - interval '1 hour'`,
+            )
+            .catch(() => undefined);
         }
         return count <= limit;
       } catch {
