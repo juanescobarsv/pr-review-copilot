@@ -36,6 +36,8 @@ The Neon URL lives only in the local `.env` (written by neon-create.sh). The fac
 
 Only the owner and people he grants Vercel access can reach the app (CLAUDE.md PRIVACY). Better Auth/Clerk would add surface without adding a user population. Revisit only if a non-Vercel-user audience is ever approved.
 
+_Superseded 2026-12-24 (note): the deployment is public since December, so protection is no longer the boundary. The public demo is read-only (ADR-056, ADR-057) and a local instance answers only to loopback (ADR-059). There is still no in-app auth._
+
 ## ADR-010 Agent runtime decided by a spike (2026-11-27)
 
 The Agent SDK spawns a `claude` CLI subprocess with local state; Vercel Functions support is unproven. First build task: spike on a protected preview. Fallbacks in order: Vercel Sandbox per review, then a Messages API tool loop behind the same engine interface. No extra publicly reachable host.
@@ -63,6 +65,8 @@ T01 runs in parallel with Foundation on a throwaway branch and must decide befor
 ## ADR-016 One POST per run, streamed as SSE (2026-11-27)
 
 `POST /api/runs` validates, reserves budget, then answers with `text/event-stream` and runs the engine inside the same invocation; there is no queue, polling endpoint or second request. Errors before the stream starts are JSON (400 `invalid_request`, 429 `budget_exceeded`); later failures arrive as `run.finished` events. A client disconnect aborts the engine and the run is stored as `cancelled`; persistence and budget reconcile finish in `after()`. Trade-off: a run cannot outlive its function invocation, which the 180 s cap already guarantees.
+
+_Updated 2026-12-24: the engine stops at 170 s inside the 180 s function limit. Before the stream starts, the route can also answer 403 (foreign `Origin`), 415 (not JSON), 500 or 503, and in demo mode 422._
 
 ## ADR-017 Database driver chosen by host, no interactive transactions, amends ADR-006 (2026-11-27)
 
@@ -122,6 +126,8 @@ CI must stay deterministic and green while the demo key has no credit. `evals.ym
 
 `POST /api/runs` has no per-IP rate limit. The deployment sits behind Vercel Deployment Protection, so only invited viewers reach it, and every server-key run reserves against the global `DAILY_BUDGET_USD` and run limit (ADR-018) before any model call, so total spend per UTC day is bounded regardless of caller. BYO-key runs spend the caller's own money. If the protection is ever lifted, add a per-IP limit (for example Vercel Firewall rate limiting) before opening the demo up.
 
+_Updated 2026-12-24: the protection was lifted. The public demo has a per-client limit on replay requests and makes no model calls (ADR-057, ADR-060). Live runs still have no per-IP limit._
+
 ## ADR-031 GitHub request budget is 50 per run, supersedes the 25 in ADR-020 (2026-11-28)
 
 The walk through all six MCP tools on the coupon fixture does not fit in 25 requests. `OctokitReadAdapter` now allows 50 requests per instance (per run) and throws `request_budget_exceeded` after that; tools turn it into `truncated: true` instead of an error. Unauthenticated reads still have the 60 per hour limit, so the head-SHA cache stays the main protection. T10, T18 and architecture section 7 are amended.
@@ -169,6 +175,8 @@ Core is lenient on length (truncate) and strict on shape and anchoring. Unanchor
 ## ADR-042 Posting is idempotent through one atomic claim (2026-11-28)
 
 One atomic claim on `posted_reviews` (no interactive transactions, ADR-017) plus a hidden marker looked up only among the token user's own reviews. Stale `pending` claims (over 60 s) can be retaken; the marker lookup prevents duplicates. The write adapter is a separate class, so the read adapter stays GET-only.
+
+_Updated 2026-12-24: the code treats a `pending` claim as stale after 300 s (`PENDING_STALE_SECONDS`), not 60 s._
 
 ## ADR-043 SDK repair turn uses streaming-input mode (2026-11-28)
 
