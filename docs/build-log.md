@@ -214,3 +214,11 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 ## Local host check and client keys (2026-12-24)
 
 - A local instance listens on 127.0.0.1 and answers only to a loopback host name (ADR-059). Demo client keys are keyed hashes, with one key per IPv6 /64 (ADR-060). No migration.
+
+## Posting live runs (2026-12-25)
+
+- A live run could never be posted: nothing stored `repo_private`, and unknown counts as public, so every post was refused with `repo_public`. `pr.loaded` now carries `repoPrivate` and the run row stores it. The refusals are unchanged: unknown or public privacy, a repository off the allowlist, and the live privacy check at post time. Rows from before this change stay refused; run the review again.
+- A large tool result no longer loses its closing untrusted delimiter and `meta:` line in the messages engine. A PR whose files are all over 3,000 changed lines gets its largest file reviewed instead of "no reviewable files".
+- The exact-match redaction list holds 1,000 values (was 200), so short passwords survive a diff with hundreds of longer ones. Above 1,000 the longest are still kept.
+- The post route stops reading an oversized body, and a failed cleanup no longer bypasses the demo rate limit. `docs/openapi.json` lists the 422 and 503 answers of `POST /api/runs`.
+- No model was run and no eval result changed.
