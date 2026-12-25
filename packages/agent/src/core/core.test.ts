@@ -18,7 +18,7 @@ import {
   stripHidden,
   validateReview,
 } from "./index.js";
-import { truncate } from "./limits.js";
+import { MAX_SECRET_VALUES, truncate } from "./limits.js";
 import { LINE_CUT_MARKER } from "./redact.js";
 
 /** Joins pieces at runtime so no secret-shaped literal sits in source (secret scanners). */
@@ -659,12 +659,24 @@ describe("collectSecretValues", () => {
   it("skips very long lines and bounds the result", () => {
     const long = `+const ${k("pass", "word")} = "${"a".repeat(3000)}"`;
     const many = Array.from(
-      { length: 300 },
+      { length: MAX_SECRET_VALUES + 100 },
       (_, i) => `+x_${k("tok", "en")} = "value-${String(i).padStart(4, "0")}-zz"`,
     );
-    const values = collectSecretValues([mk(["@@ -0,0 +1,301 @@", long, ...many].join("\n"))]);
+    const values = collectSecretValues([mk(["@@ -0,0 +1,1101 @@", long, ...many].join("\n"))]);
     expect(values.some((v) => v.startsWith("aaaa"))).toBe(false);
-    expect(values).toHaveLength(200);
+    expect(values).toHaveLength(MAX_SECRET_VALUES);
+  });
+
+  it("keeps a short password when a diff adds hundreds of longer values", () => {
+    const short = j("hunter2", "-prod");
+    const long = Array.from(
+      { length: 250 },
+      (_, i) => `+${k("API_TOK", "EN")}_${i} = "v${i}-${"k9".repeat(20)}"`,
+    );
+    const lines = [...long, `+${k("pass", "word")} = "${short}"`];
+    const values = collectSecretValues([mk(["@@ -0,0 +1,251 @@", ...lines].join("\n"))]);
+    expect(values).toHaveLength(251);
+    expect(redactSecrets(`The value ${short} is hardcoded.`, values)).not.toContain(short);
   });
 
   it("normalizeSecretValues dedupes, drops short or empty, and caps length", () => {

@@ -35,8 +35,9 @@ export interface ReviewScope {
 /**
  * Picks the files worth reviewing. Lockfiles, generated and binary files and names failing
  * `RepoPath` are always skipped. Above 60 files or 3,000 changed lines, files are ranked by size
- * (then path) and kept greedily within both limits. A file with changes but no patch (dropped by
- * the adapter's total patch budget) is skipped and also marks the result partial.
+ * (then path) and kept greedily within both limits; when none fits, the largest is kept alone.
+ * A file with changes but no patch (dropped by the adapter's total patch budget) is skipped and
+ * also marks the result partial.
  */
 export function selectReviewableFiles(files: readonly ChangedFile[]): ReviewScope {
   const skipped: string[] = [];
@@ -68,6 +69,13 @@ export function selectReviewableFiles(files: readonly ChangedFile[]): ReviewScop
       } else {
         skipped.push(f.filename);
       }
+    }
+    // Every file is over the line limit: review the largest one rather than report nothing to
+    // review. get_pr_diff pages its output, so one large file stays bounded.
+    const [largest] = ranked;
+    if (selected.length === 0 && largest) {
+      selected.push(largest);
+      skipped.splice(skipped.indexOf(largest.filename), 1);
     }
     partial = true;
   }

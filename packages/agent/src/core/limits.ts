@@ -17,7 +17,8 @@ export const FIELD_CAP_CHARS = 20_000;
 /** Diff lines longer than this are skipped when harvesting secrets. */
 export const MAX_LINE_CHARS = 2000;
 export const MIN_SECRET_CHARS = 8;
-export const MAX_SECRET_VALUES = 200;
+/** The longest values are kept, so a low cap drops short passwords that no pattern recognises. */
+export const MAX_SECRET_VALUES = 1000;
 export const MAX_SECRET_VALUE_CHARS = 200;
 /** Budget for the "not posted inline" note so the model's summary is never displaced. */
 export const FOLDED_NOTE_CHARS = 560;
