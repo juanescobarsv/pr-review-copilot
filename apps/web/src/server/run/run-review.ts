@@ -126,6 +126,7 @@ export async function* pipeline(p: PipelineInput): AsyncGenerator<RunEvent, void
       title: truncate(info.title, 300),
       headSha: info.headSha,
       baseSha: info.baseSha,
+      repoPrivate: info.repoPrivate,
       fileCount: info.changedFiles,
       additions: info.additions,
       deletions: info.deletions,

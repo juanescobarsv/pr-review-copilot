@@ -25,6 +25,8 @@ export const RunEvent = z.discriminatedUnion("type", [
     title: z.string().max(300),
     headSha: GitSha,
     baseSha: GitSha.optional(),
+    /** Stored on the run for the posting check; absent means unknown, which counts as public. */
+    repoPrivate: z.boolean().optional(),
     fileCount: count,
     additions: count,
     deletions: count,
