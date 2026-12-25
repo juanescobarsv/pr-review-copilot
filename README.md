@@ -175,7 +175,7 @@ Setup for the owner (database roles, env vars, checks): [docs/publish-demo.md](d
 ## Trade-offs and what I would do next
 
 - Production uses the Messages loop because the Agent SDK could not be proven live without API credit (ADR-027). Funding a key allows switching.
-- No per-IP rate limit: the global daily budget is the abuse cap (ADR-030); the public demo is read-only and makes no model calls.
+- No per-IP rate limit on live runs: the global daily budget is the abuse cap (ADR-030). The public demo makes no model calls and limits replay requests per client (ADR-057).
 - Unfiltered precision on the held-out set is about 50%, and the review engines do not apply the confidence filter that raises it, so this is a reviewer to assist a human, not to replace one.
 - The evals measure one `claude-cli` call per PR. The multi-turn `messages` and `agent-sdk` engines have no measured quality, because no API credit exists.
 - Next: measure the tool-loop engines, apply the confidence filter in them once measured, replace the synthetic sample with a captured run, have a human audit a sample of the labels, label the known unlabelled defects, and run 3-trial evals.
