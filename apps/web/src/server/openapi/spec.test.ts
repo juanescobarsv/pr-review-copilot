@@ -31,4 +31,11 @@ describe("docs/openapi.json", () => {
     expect(doc.components.schemas.ReviewRunRequest?.properties?.byoKey?.writeOnly).toBe(true);
     expect(doc.components.schemas.PostRefused?.properties).toHaveProperty("reason");
   });
+
+  it("documents the demo refusal and the unavailable engine of POST /api/runs", () => {
+    const doc = buildOpenApi() as unknown as Doc;
+    expect(Object.keys(doc.paths["/api/runs"]?.post.responses ?? {})).toEqual(
+      expect.arrayContaining(["422", "503"]),
+    );
+  });
 });

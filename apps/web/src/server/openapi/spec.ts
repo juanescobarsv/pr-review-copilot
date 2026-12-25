@@ -82,12 +82,21 @@ export function buildOpenApi(): Record<string, unknown> {
               description: "The content type is not application/json.",
               content: json("#/components/schemas/ApiError"),
             },
+            "422": {
+              description: "Public demo only: the request has no recorded example to replay.",
+              content: json("#/components/schemas/ApiError"),
+            },
             "429": {
               description: "Rate limited or daily budget exhausted.",
               content: json("#/components/schemas/ApiError"),
             },
             "500": {
               description: "The run could not be started.",
+              content: json("#/components/schemas/ApiError"),
+            },
+            "503": {
+              description:
+                "The review engine is not configured or the budget guard is unavailable.",
               content: json("#/components/schemas/ApiError"),
             },
           },
