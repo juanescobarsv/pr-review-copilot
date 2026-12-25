@@ -111,10 +111,10 @@ sequenceDiagram
 3. `run.started` is sent before any GitHub or model call (first-event target <= 2 s).
 4. Pre-flight GitHub errors (404, no access, rate limit with its reset time) end the run as `failed` with no model call and release the reservation. Oversized PRs (> 60 files or > 3,000 changed lines) are trimmed by `selectReviewableFiles`; the result is flagged `partial` and lists `skippedFiles`.
 5. Limits are 12 turns, $0.75 and 180 s per run, ending as `capped` or `timed_out` with the trace kept. Invalid output gets one repair turn, then `invalid_output`. Model 429/529 and network errors are retried twice, then `failed` with the partial cost recorded.
-6. The run is persisted before the terminal event is forwarded. If the client disconnects, the engine is aborted, the run is stored as `cancelled`, and persistence plus reconcile finish inside `after()`.
+6. The run is persisted before the terminal event is forwarded. If the client disconnects, the engine is aborted, the run is stored as `cancelled`, and persistence plus reconcile finish inside `after()`. A model request that was cut off is booked at an estimate and keeps its run slot (ADR-058).
 7. Recorded mode uses the `replay` engine, is stored with `source = recorded` and costs nothing. With `REVIEW_ENGINE=replay` (e2e only, rejected in production) live requests take the full pipeline with recorded events and recorded cost.
 
-Posting (`POST /api/runs/[id]/post`) is deterministic app code, never an agent tool: check eligibility (allowlisted repo, confirmed private at post time, run `succeeded`, head SHA unchanged), claim `posted_reviews` by primary key, build one review with `event: "COMMENT"` from the selected comments, look up the hidden run marker to avoid duplicates, create the review, store the result. A 422 or stale head leaves nothing on GitHub.
+Posting (`POST /api/runs/[id]/post`) is deterministic app code, never an agent tool: check eligibility (allowlisted repo, confirmed private at post time, run `succeeded`, head SHA unchanged), claim `posted_reviews` by primary key, build one review with `event: "COMMENT"` from the selected comments, look up the hidden run marker to avoid duplicates (a review found this way keeps its original selection), create the review, store the result. A 422 or stale head leaves nothing on GitHub.
 
 ## 4. The `ReviewEngine` seam
 
@@ -143,7 +143,7 @@ export interface ReviewEngineDeps {
 - Engine contract, enforced by the shared `engineContract` test kit: `run` never throws; exactly one terminal `run.finished`; every `tool.started` has a `tool.finished` with the same `seq`; cumulative usage never decreases; a `result` event only carries output that passed `validateReview`; an abort ends the stream within 2 s.
 - Consumers: the web pipeline wraps the stream with decorators (`withRunSpans`, run recorder, `toSseStream`); the eval runner reads it directly with the fixture adapter; e2e and the "recorded" demo use `replay`, whose recordings are plain `RunEvent[]` JSON.
 - Both live engines build the same MCP server with `createRepoContextServer({ github, pr, headSha })`. `agent-sdk` passes it to `query()` as an in-process server (`{ type: "sdk", name: "repo-context", instance }`); `messages` talks to it through an in-memory MCP client. Tool definitions therefore exist once.
-- `validateReview`: Zod parse with `ReviewResult`; comments whose line is not on the new side of a diff hunk are folded into the summary; duplicates merged; bodies capped at 1,500 chars; any `critical` forces `riskScore >= 70`; secret-looking values redacted.
+- `validateReview`: Zod parse with `ReviewResult`; comments whose line is not on the new side of a diff hunk are folded into the summary; repeats merged (same path, category and title, overlapping lines); bodies capped at 1,500 chars; any `critical` forces `riskScore >= 70`; secret-looking values redacted.
 - Cost is computed by `computeCostUsd` in `@prc/shared` from per-request usage (ADR-023); the cost the SDK reports is stored beside it for drift checks.
 
 ## 5. Trust boundaries

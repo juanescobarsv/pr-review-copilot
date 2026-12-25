@@ -404,6 +404,25 @@ describe("agent-sdk engine", () => {
     expectNoKey(cancelled);
   });
 
+  it("reports an estimate for a turn that was cut off before its usage arrived", async () => {
+    h.script = async function* (next) {
+      await next();
+      yield await new Promise<never>(() => undefined);
+    };
+    const limits = { maxTurns: 12, maxCostUsd: 0.75, timeoutMs: 60 };
+    // Nothing is known about the size of a first turn, so the whole cap is assumed.
+    expect(last(await collect({ limits }))).toMatchObject({
+      status: "timed_out",
+      costUsd: 0,
+      unsettledCostUsd: 0.75,
+    });
+    h.script = async function* (next) {
+      await next();
+      yield success({ summary: "s", riskScore: 1, comments: [] });
+    };
+    expect(last(await collect())).not.toHaveProperty("unsettledCostUsd");
+  });
+
   it("ends timed_out when the time limit passes during the repair turn", async () => {
     h.script = async function* (next) {
       await next();

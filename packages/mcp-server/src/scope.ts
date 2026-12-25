@@ -47,7 +47,8 @@ export function selectReviewableFiles(files: readonly ChangedFile[]): ReviewScop
       skipped.push(f.filename);
     } else if (f.patch === undefined) {
       skipped.push(f.filename);
-      partial = true;
+      // A pure rename has no patch because nothing changed: no content was lost.
+      if (f.changes > 0) partial = true;
     } else {
       candidates.push(f);
     }

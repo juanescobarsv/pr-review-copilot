@@ -1,4 +1,10 @@
-import { ReviewResult, type DiffIndex, type ReviewComment, type Severity } from "@prc/shared";
+import {
+  ReviewResult,
+  stripPathPrefix,
+  type DiffIndex,
+  type ReviewComment,
+  type Severity,
+} from "@prc/shared";
 import {
   CRITICAL_MIN_RISK,
   FIELD_CAP_CHARS,
@@ -38,6 +44,7 @@ export type ValidationOutcome =
 const SEVERITY_RANK: Record<Severity, number> = { critical: 3, major: 2, minor: 1, info: 0 };
 /** Path cap in stored comments (matches `RepoPath`); the folded note uses a shorter one. */
 const PATH_CAP = 1024;
+const OPTIONAL_KEYS = ["endLine", "suggestion", "confidence"] as const;
 const WITHHELD = "withheld: contained a secret value";
 
 type Parsed = { ok: true; value: unknown } | { ok: false; issue: string };
@@ -125,6 +132,9 @@ function preprocess(
     ? v.comments.map((c: unknown, i: number) => {
         if (typeof c !== "object" || c === null) return c;
         const o = { ...(c as Record<string, unknown>) };
+        // Harmless slips that would otherwise cost the repair turn or the inline position.
+        for (const key of OPTIONAL_KEYS) if (o[key] === null) Reflect.deleteProperty(o, key);
+        if (typeof o.path === "string") o.path = stripPathPrefix(o.path) || o.path;
         const text = (key: string, max: number, kind: "text" | "suggestion" = "text"): void => {
           const f = o[key];
           if (typeof f !== "string") return;
@@ -152,11 +162,18 @@ function preprocess(
 
 const endOf = (c: ReviewComment): number => c.endLine ?? c.line;
 
-function mergeInto(a: ReviewComment, b: ReviewComment): ReviewComment {
+/** Titles compared by their words only: case, punctuation and backticks do not matter. */
+const titleKey = (c: ReviewComment): string =>
+  c.title
+    .toLowerCase()
+    .match(/[\p{L}\p{N}_]+/gu)
+    ?.join(" ") ?? c.title;
+
+/** Joins two reports of one defect, or returns null when the joined text would be cut. */
+function mergeInto(a: ReviewComment, b: ReviewComment): ReviewComment | null {
   const [hi, lo] = SEVERITY_RANK[b.severity] > SEVERITY_RANK[a.severity] ? [b, a] : [a, b];
-  const body = hi.body.includes(lo.body)
-    ? hi.body
-    : truncate(`${hi.body}\n\n${lo.body}`, MAX_COMMENT_BODY_CHARS);
+  const body = hi.body.includes(lo.body) ? hi.body : `${hi.body}\n\n${lo.body}`;
+  if (body.length > MAX_COMMENT_BODY_CHARS) return null;
   const line = Math.min(a.line, b.line);
   const end = Math.max(endOf(a), endOf(b));
   const merged: ReviewComment = { ...hi, line, body };
@@ -167,6 +184,10 @@ function mergeInto(a: ReviewComment, b: ReviewComment): ReviewComment {
   return merged;
 }
 
+/**
+ * Merges repeats of one defect: same path, category and title, overlapping lines. Overlap alone is
+ * not enough: two different defects often share lines, and merging them would lose one.
+ */
 function mergeDuplicates(comments: ReviewComment[]): { kept: ReviewComment[]; merged: number } {
   const kept: ReviewComment[] = [];
   let merged = 0;
@@ -174,14 +195,17 @@ function mergeDuplicates(comments: ReviewComment[]): { kept: ReviewComment[]; me
     let cur = c;
     for (let i = 0; i < kept.length;) {
       const k = kept[i];
-      if (
+      const joined =
         k &&
         k.path === cur.path &&
         k.category === cur.category &&
+        titleKey(k) === titleKey(cur) &&
         k.line <= endOf(cur) &&
         cur.line <= endOf(k)
-      ) {
-        cur = mergeInto(k, cur);
+          ? mergeInto(k, cur)
+          : null;
+      if (joined) {
+        cur = joined;
         kept.splice(i, 1);
         merged++;
       } else i++;

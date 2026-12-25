@@ -7,7 +7,13 @@ import {
   type ReviewComment,
   type ReviewResult,
 } from "@prc/shared";
-import { neutralizeMarkdown, suggestionBlock, cleanSuggestion } from "./neutralize";
+import {
+  cleanSuggestion,
+  neutralizeInline,
+  neutralizeMarkdown,
+  revealHiddenChars,
+  suggestionBlock,
+} from "./neutralize";
 
 const MARKER_PREFIX = "<!-- prc-run:";
 
@@ -35,23 +41,28 @@ export interface BuiltPayload {
 
 const MAX_COMMENT_CHARS = 8000;
 
-const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
-
 function lineComment(c: ReviewComment): string {
-  const head = `**${c.severity.toUpperCase()} (${c.category}): ${oneLine(neutralizeMarkdown(c.title))}**`;
+  const prose = (keepCode: boolean): string => {
+    const title = neutralizeInline(c.title, { keepCode });
+    const head = `**${c.severity.toUpperCase()} (${c.category}): ${title}**`;
+    return `${head}\n\n${neutralizeMarkdown(c.body, { keepCode })}`;
+  };
   const sug = c.suggestion === undefined ? null : cleanSuggestion(c.suggestion);
   const block = sug === null ? "" : `\n\n${suggestionBlock(sug)}`;
-  const prose = `${head}\n\n${neutralizeMarkdown(c.body)}`;
-  if (prose.length + block.length <= MAX_COMMENT_CHARS) return prose + block;
-  // Too long with the suggestion: keep the prose (cut) and drop the suggestion.
-  return truncate(prose, MAX_COMMENT_CHARS);
+  const full = prose(true);
+  if (full.length + block.length <= MAX_COMMENT_CHARS) return full + block;
+  // Too long with the suggestion: keep the prose and drop the suggestion.
+  if (full.length <= MAX_COMMENT_CHARS) return full;
+  // A cut can remove a closing backtick and turn code into prose, so nothing is kept as code.
+  return truncate(prose(false), MAX_COMMENT_CHARS);
 }
 
-function foldedLine(c: ReviewComment): string {
-  const where = `${c.path}:${c.endLine !== undefined ? `${c.line}-${c.endLine}` : c.line}`;
-  return `- \`${neutralizeMarkdown(where).replace(/`/g, "'")}\` ${c.severity.toUpperCase()}: ${oneLine(
-    neutralizeMarkdown(c.title),
-  )}`;
+function foldedLine(c: ReviewComment, keepCode: boolean): string {
+  const raw = `${c.path}:${c.endLine !== undefined ? `${c.line}-${c.endLine}` : c.line}`;
+  const where = (keepCode ? revealHiddenChars(raw) : neutralizeMarkdown(raw, { keepCode }))
+    .replace(/`/g, "'")
+    .replace(/\s+/g, " ");
+  return `- \`${where}\` ${c.severity.toUpperCase()}: ${neutralizeInline(c.title, { keepCode })}`;
 }
 
 /**
@@ -63,14 +74,14 @@ export function buildReviewPayload(args: BuildPayloadInput): BuiltPayload {
   const anchoredIdxs: number[] = [];
   const foldedIdxs: number[] = [];
   const comments: CreateReviewInput["comments"] = [];
-  const folded: string[] = [];
+  const folded: ReviewComment[] = [];
   for (const idx of [...new Set(args.selectedIdxs)].sort((a, b) => a - b)) {
     const c = args.result.comments[idx];
     if (c === undefined) continue;
     const end = c.endLine ?? c.line;
     if (!index.isRangeAnchorable(c.path, c.line, end)) {
       foldedIdxs.push(idx);
-      folded.push(foldedLine(c));
+      folded.push(c);
       continue;
     }
     anchoredIdxs.push(idx);
@@ -82,13 +93,20 @@ export function buildReviewPayload(args: BuildPayloadInput): BuiltPayload {
       body: lineComment(c),
     });
   }
-  const parts = [`**PR Review Copilot** (risk ${args.result.riskScore}/100)`];
-  parts.push(neutralizeMarkdown(args.result.summary));
-  if (folded.length > 0) {
-    parts.push(`Findings that could not be anchored to the diff:\n${folded.join("\n")}`);
-  }
+  const text = (keepCode: boolean): string => {
+    const parts = [`**PR Review Copilot** (risk ${args.result.riskScore}/100)`];
+    parts.push(neutralizeMarkdown(args.result.summary, { keepCode }));
+    if (folded.length > 0) {
+      const lines = folded.map((c) => foldedLine(c, keepCode)).join("\n");
+      parts.push(`Findings that could not be anchored to the diff:\n${lines}`);
+    }
+    return parts.join("\n\n");
+  };
   const marker = runMarker(args.runId);
-  const body = `${truncate(parts.join("\n\n"), GITHUB_LIMITS.reviewBody - marker.length - 2)}\n\n${marker}`;
+  const max = GITHUB_LIMITS.reviewBody - marker.length - 2;
+  const full = text(true);
+  // As in `lineComment`: text that has to be cut is treated as prose throughout.
+  const body = `${full.length <= max ? full : truncate(text(false), max)}\n\n${marker}`;
   const input = CreateReviewInput.parse({
     commitId: args.headSha,
     event: "COMMENT",

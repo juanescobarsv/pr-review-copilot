@@ -83,6 +83,11 @@ export const RunEvent = z.discriminatedUnion("type", [
     /** Cumulative cost of the whole run. */
     costUsd: usd,
     sdkCostUsd: usd.optional(),
+    /**
+     * Estimated cost of a model request that was sent but cut off (cancel, time limit) before its
+     * usage arrived. Not part of `costUsd`; the budget guard counts it, since it may be billed.
+     */
+    unsettledCostUsd: usd.optional(),
   }),
 ]);
 export type RunEvent = z.infer<typeof RunEvent>;

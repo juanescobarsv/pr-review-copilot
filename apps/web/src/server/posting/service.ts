@@ -191,11 +191,9 @@ async function run(
     })
     .onConflictDoUpdate({
       target: postedReviews.runId,
+      // The stored selection stays until GitHub confirms that no earlier attempt got through.
       set: {
         status: "pending",
-        headSha,
-        commentIdxs: idxs,
-        payload: built.input,
         error: null,
         attempts: sql`${postedReviews.attempts} + 1`,
         updatedAt: sql`now()`,
@@ -208,18 +206,29 @@ async function run(
         ),
       ),
     })
-    .returning({ runId: postedReviews.runId });
-  if (claimed.length === 0) {
+    .returning({ commentIdxs: postedReviews.commentIdxs, attempts: postedReviews.attempts });
+  const claim = claimed[0];
+  if (!claim) {
     const now = await loadPost(input.runId, db);
     return now ? storedOutcome(now) : refuse("in_progress");
   }
 
   let posted;
+  let adopted = false;
   try {
-    // A crash after GitHub accepted the review leaves no id: the marker finds it again.
-    posted =
-      (await writer.findReviewByMarker(ref, runMarker(input.runId))) ??
-      (await writer.createReview(ref, built.input));
+    // A crash or lost response after GitHub accepted the review leaves no id: the marker finds it
+    // again, and it holds the comments of that earlier attempt, not the ones selected now.
+    posted = await writer.findReviewByMarker(ref, runMarker(input.runId));
+    adopted = posted !== null;
+    if (!posted) {
+      if (claim.attempts > 1) {
+        await db
+          .update(postedReviews)
+          .set({ headSha, commentIdxs: idxs, payload: built.input })
+          .where(and(eq(postedReviews.runId, input.runId), eq(postedReviews.status, "pending")));
+      }
+      posted = await writer.createReview(ref, built.input);
+    }
   } catch (err) {
     const reason: PostRefusal =
       err instanceof GitHubError && err.code === "unprocessable"
@@ -251,9 +260,9 @@ async function run(
   }
   return {
     ok: true,
-    alreadyPosted: false,
+    alreadyPosted: adopted,
     githubReviewId: posted.id,
     htmlUrl: posted.htmlUrl,
-    commentIdxs: idxs,
+    commentIdxs: adopted ? claim.commentIdxs : idxs,
   };
 }

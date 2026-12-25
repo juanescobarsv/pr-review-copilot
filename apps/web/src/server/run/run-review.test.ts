@@ -6,8 +6,9 @@ import {
   type ReviewRunRequest,
   type RunEvent,
 } from "@prc/shared";
+import { createMessagesEngine } from "@prc/agent/testing";
 import type { SkippingReadPort } from "@prc/mcp-server/github";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { dailyBudget, reviewRuns } from "@/db/schema";
 import { describeDb, withTestDb, type TestDb } from "@/db/test-db";
@@ -314,6 +315,80 @@ describeDb("startRun", () => {
         expect(Number(b?.reservedUsd)).toBe(0);
         expect(Number(b?.spentUsd)).toBeCloseTo(0.75, 6);
         expect(b?.runs).toBe(1);
+      });
+    });
+
+    it.each(["cancelled", "timed_out"] as const)(
+      "charges and counts runs that end %s during their first model request",
+      async (kind) => {
+        await withTestDb(async (db) => {
+          let requests = 0;
+          let refused = 0;
+          const budget = createBudgetGuard(asDb(db), { dailyBudgetUsd: 3, dailyRunLimit: 2 });
+          for (let i = 0; i < 4; i++) {
+            const engineFor = () => {
+              const engine = createMessagesEngine({
+                createClient: () => ({
+                  messages: {
+                    create: () => {
+                      requests += 1;
+                      return new Promise<never>(() => undefined);
+                    },
+                  },
+                }),
+              });
+              if (kind === "cancelled") return engine;
+              const run: ReviewEngine["run"] = (input, d) =>
+                engine.run({ ...input, limits: { ...input.limits, timeoutMs: 100 } }, d);
+              return { ...engine, run };
+            };
+            const { deps: d, work } = deps(db, { env: liveEnv, budget, engineFor });
+            const before = requests;
+            const r = await startRun(live(), Date.now(), d);
+            if (!r.ok) {
+              expect(r.error.code).toBe("budget_exceeded");
+              refused += 1;
+              continue;
+            }
+            if (kind === "cancelled") {
+              await vi.waitFor(() => expect(requests).toBe(before + 1));
+              await r.stream.cancel();
+            } else await events(r);
+            await Promise.all(work);
+            const [row] = await db.select().from(reviewRuns).where(eq(reviewRuns.id, r.runId));
+            // The run row keeps the measured cost; only the budget counts the estimate.
+            expect(row?.status).toBe(kind);
+            expect(Number(row?.costUsd)).toBe(0);
+          }
+          expect({ requests, refused }).toEqual({ requests: 2, refused: 2 });
+          const b = await budgetRow(db);
+          expect(b?.runs).toBe(2);
+          expect(Number(b?.reservedUsd)).toBe(0);
+          expect(Number(b?.spentUsd)).toBeGreaterThan(0);
+          expect(Number(b?.spentUsd)).toBeLessThan(1.5);
+        });
+      },
+    );
+
+    it("still releases a run that ends before any model request", async () => {
+      await withTestDb(async (db) => {
+        const engineFor = engineWith(async function* () {
+          yield {
+            type: "run.finished",
+            t: 1,
+            status: "cancelled",
+            errorCode: "aborted",
+            turns: 0,
+            usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+            costUsd: 0,
+          } as RunEvent;
+        });
+        const { deps: d, work } = deps(db, { env: liveEnv, engineFor });
+        await events(await startRun(live(), Date.now(), d));
+        await Promise.all(work);
+        const b = await budgetRow(db);
+        expect(b?.runs).toBe(0);
+        expect(Number(b?.spentUsd)).toBe(0);
       });
     });
 

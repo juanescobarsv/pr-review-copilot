@@ -264,6 +264,8 @@ async function* runLoop(
   let total: TokenUsage = { ...ZERO_USAGE };
   const requests: TokenUsage[] = [];
   let turns = 0;
+  /** Estimated cost of the request in flight; stays set when the run ends before its usage. */
+  let inFlightUsd: number | undefined;
   let mcp: Client | undefined;
   let pending: RunEvent[] = [];
   let seq = 0;
@@ -289,6 +291,7 @@ async function* runLoop(
     turns,
     usage: total,
     costUsd: costSoFar(),
+    ...(inFlightUsd === undefined ? {} : { unsettledCostUsd: inFlightUsd }),
   });
 
   /** One model request with 2 retries (429, 529, 5xx, network); records its usage. */
@@ -307,17 +310,29 @@ async function* runLoop(
       ...(toolsAllowed ? {} : { tool_choice: { type: "none" as const } }),
       messages,
     };
+    // High on purpose: three characters per token, all written to the cache, full output allowance.
+    const estimate = computeCostUsd(model, [
+      {
+        ...ZERO_USAGE,
+        cacheWriteTokens: Math.ceil(JSON.stringify(params).length / 3),
+        outputTokens: params.max_tokens,
+      },
+    ]);
     for (let attempt = 0; ; attempt++) {
       checkSignal();
+      inFlightUsd = Math.min(estimate, limits.maxCostUsd);
       try {
         const res = await abortable(client.messages.create(params, { signal }), signal);
+        inFlightUsd = undefined;
         turns += 1;
         const usage = toUsage(res);
         requests.push(usage);
         total = addUsage(total, usage);
         return res;
       } catch (e) {
+        // An abort leaves the request unsettled; an error answer means it was refused, not billed.
         checkSignal();
+        inFlightUsd = undefined;
         if (e instanceof RunFailure) throw e;
         const status = statusOf(e);
         if (isProgrammingError(e)) throw new RunFailure("failed", "internal", "internal");

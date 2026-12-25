@@ -33,5 +33,6 @@ export const REFUSAL_MESSAGES: Record<PostRefusal, string> = {
   in_progress: "A post for this run is already in progress.",
   already_posted: "This review was already posted.",
   github_rejected: "GitHub rejected the review. Nothing was posted.",
-  post_failed: "Posting failed. Nothing was posted; try again.",
+  post_failed:
+    "Posting failed, and the review may already be on GitHub. Try again to check: it is never posted twice.",
 };

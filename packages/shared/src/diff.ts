@@ -55,6 +55,11 @@ export function parsePatch(patch: string): Hunk[] {
   return hunks;
 }
 
+/** Leading `./` or `/` never changes which file a model means. */
+export function stripPathPrefix(path: string): string {
+  return path.replace(/^(?:\.\/|\/)+/, "");
+}
+
 export interface DiffIndex {
   /** True when the line exists on the new side of a hunk (added or context), ADR-019. */
   isAnchorable(path: string, line: number): boolean;

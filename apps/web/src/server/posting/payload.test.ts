@@ -123,4 +123,41 @@ describe("buildReviewPayload", () => {
     expect(built.input.body.endsWith(runMarker(RUN))).toBe(true);
     expect(built.input.body.match(/prc-run:/g)).toHaveLength(1);
   });
+
+  it("quotes code exactly in bodies, titles, the summary and folded paths", () => {
+    const r = result(
+      [
+        comment({ title: "Wrong `Map<K, V>`", body: "Use `handlers[name](req)` and `@Get()`." }),
+        comment({ line: 99, path: "app/@modal/[id]/page.tsx", title: "Bad `a<b>`" }),
+      ],
+      "Returns `Promise<User[]>`.",
+    );
+    const built = buildReviewPayload({
+      runId: RUN,
+      headSha: HEAD,
+      result: r,
+      selectedIdxs: [0, 1],
+      files,
+    });
+    expect(built.input.comments[0]?.body).toContain("Wrong `Map<K, V>`");
+    expect(built.input.comments[0]?.body).toContain("Use `handlers[name](req)` and `@Get()`.");
+    expect(built.input.body).toContain("Returns `Promise<User[]>`.");
+    expect(built.input.body).toContain("- `app/@modal/[id]/page.tsx:99` MAJOR: Bad `a<b>`");
+  });
+
+  it("cutting an oversized comment never turns code into a live mention", () => {
+    for (let pad = 0; pad < 12; pad++) {
+      const body = `${"<".repeat(1990)}${" ".repeat(pad)}\`${"@octocat ".repeat(200)}\``;
+      const built = buildReviewPayload({
+        runId: RUN,
+        headSha: HEAD,
+        result: result([comment({ body })]),
+        selectedIdxs: [0],
+        files,
+      });
+      const posted = built.input.comments[0]?.body ?? "";
+      expect(posted.length).toBeLessThanOrEqual(8000);
+      expect(posted).not.toMatch(/(^|[^A-Za-z0-9])@octocat/);
+    }
+  });
 });
