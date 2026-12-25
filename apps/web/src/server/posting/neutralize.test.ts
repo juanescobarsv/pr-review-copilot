@@ -131,6 +131,7 @@ describe("neutralizeMarkdown leaves code alone", () => {
     ["a delimiter row inside a list", `- a | b\n  ${TABLE}\n  \`x | @octocat\``],
     ["a single-column table", "| a |\n:-\n`x | @octocat`"],
     ["a backtick swallowed by a bare URL", "https://github.com/a` x` `@octocat` `"],
+    ["the same after a non-breaking space", "https://github.com/\u00a0`@octocat`"],
     ["a backtick swallowed by a link", "[a](`) x` `@octocat` `b`"],
     ["a backtick swallowed by a link title", "[a](x '`') x` `@octocat` `b`"],
     ["a footnote read as a definition", "> [^1]: a '`\n> '\n> `@octocat` `b`"],
@@ -182,9 +183,29 @@ describe("neutralizeMarkdown leaves code alone", () => {
     "a | b\n-|-\nhttps://github.com/x|https://evil.test",
     "[a](https://github.com\\@evil.test)",
     "_https://evil.test_ ftp://evil.test",
+    "https://github.com(a@evil.test/p",
+    "https://github.com)a@evil.test/p",
+    "https://github.com[a@evil.test/p",
+    "https://github.com]a@evil.test/p",
+    "https://github.com>a@evil.test/p",
+    "(https://GitHub.com(a@evil.test/p)",
+    "www.(a.evil.test/p",
+    "https://github.com\u00a0@evil.test/p",
+    "[a](https://github.com\u00a0@evil.test/p)",
   ])("removes the foreign link in %j", (text) => {
     expect(live(text)).not.toEqual([]);
     expect(live(neutralizeMarkdown(text))).toEqual([]);
+  });
+
+  it("keeps a bare GitHub URL only with a path or as a word of its own", () => {
+    const ok = "https://github.com https://github.com/o/r (https://github.com/o/r)";
+    expect(neutralizeMarkdown(ok)).toBe(ok);
+    expect(neutralizeMarkdown("https://github.com(x")).not.toContain("github.com");
+  });
+
+  it("removes xmpp and mailto links", () => {
+    const out = neutralizeMarkdown("xmpp:a@evil.test/p XMPP:b@evil.test (mailto:c@evil.test)");
+    expect(out).toBe("[link removed] [link removed] ([link removed])");
   });
 
   it("leaves nothing live in generated mixes, as cmark-gfm renders them", () => {
@@ -202,6 +223,9 @@ describe("neutralizeMarkdown leaves code alone", () => {
       "//evil.test",
       "_",
       "ftp://evil.test",
+      "https://github.com",
+      "a@evil.test/p",
+      ">",
     ];
     const blocks = [
       "\n",
