@@ -40,6 +40,10 @@ export function isGitHubUrl(raw: string): boolean {
 /** Fence languages GitHub acts on: it applies a suggestion and renders the others. */
 const ACTIVE_FENCE = /(`{3,}|~{3,})([ \t]*)(suggestion|mermaid|math|geojson|topojson|stl)/gi;
 
+/** The target of a link without its title. Only ASCII white space ends it, as in Markdown. */
+const firstWord = (target: string): string =>
+  target.replace(/^[ \t\r\n]+/, "").split(/[ \t\r\n]/, 1)[0] ?? "";
+
 /** Rewrites text that GitHub reads as prose. Control characters may stand for removed code. */
 function neutralizeProse(input: string): string {
   // Character references could spell a mention or a tag; `&` and `<` become literal text.
@@ -53,20 +57,30 @@ function neutralizeProse(input: string): string {
   );
   // Inline links survive only when they point at github.com.
   t = t.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (m, text: string, target: string) =>
-    isGitHubUrl(target.trim().split(/\s/, 1)[0] ?? "") ? m : `${text} ${LINK_REMOVED}`,
+    isGitHubUrl(firstWord(target)) ? m : `${text} ${LINK_REMOVED}`,
   );
   // Reference-style definitions and remaining image markers.
   t = t.replace(/^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*\S+.*$/gm, LINK_REMOVED);
   t = t.replace(/!(?=\[)/g, "");
   // Bare URLs (GitHub autolinks http, https, ftp and www).
-  t = t.replace(/(?:(?:https?|ftp):\/\/|(?<![A-Za-z0-9])www\.)[^\s<>()[\]]+/gi, (m) =>
-    // A second URL inside the match can become a link of its own.
-    isGitHubUrl(m) && !/\/\/|www\./i.test(m.slice(8)) ? m : LINK_REMOVED,
+  t = t.replace(
+    /(?:(?:https?|ftp):\/\/|(?<![A-Za-z0-9])www\.)[^ \t\r\n<>()[\]]*/gi,
+    (m, at: number, all: string) => {
+      // The host must be complete: GitHub reads on past the brackets that end this match.
+      const whole =
+        /^https:\/\/github\.com\//i.test(m) ||
+        (/^https:\/\/github\.com$/i.test(m) &&
+          /^\)?(?:[ \t\r\n]|$)/.test(all.slice(at + m.length)));
+      // A second URL inside the match can become a link of its own.
+      const single = !/\/\/|www\./i.test(m.slice(8));
+      return isGitHubUrl(m) && whole && single ? m : LINK_REMOVED;
+    },
   );
+  t = t.replace(/(?:xmpp|mailto):[^ \t\r\n<>()[\]]*/gi, LINK_REMOVED);
   // Whatever is left of a link or definition the rules above missed: nested brackets, a definition
   // in a list or with its target on the next line, or brackets that the rewrite itself added.
   t = t.replace(/\]\((?=([^)]*))/g, (m, target: string) =>
-    isGitHubUrl(target.trim().split(/\s/, 1)[0] ?? "") ? m : "] (",
+    isGitHubUrl(firstWord(target)) ? m : "] (",
   );
   t = t.replace(/\]:/g, "]\\:");
   // Mentions (users and teams) and `owner/repo@sha` references.
@@ -92,7 +106,7 @@ const NESTED = /^(?: {4}| {0,3}>| *(?:[-*+]|\d{1,9}[.)]) *(?:[-*+>]|\d{1,9}[.)])
 /** Could be the delimiter row of a table, whose cells split code spans at `|`. */
 const DELIMITER_ROW = /^[ |:>*+\-\d.)]*-[ |:>*+\-\d.)]*$/;
 /** A URL, link target, math or escape that would consume the backtick after it. */
-const EATS_BACKTICK = /(?:(?::\/\/|www\.|mailto:|xmpp:)\S*|\\)$/i;
+const EATS_BACKTICK = /(?:(?::\/\/|www\.|mailto:|xmpp:)[^ \t\r\n]*|\\)$/i;
 /** Prose in which GitHub may read a backtick as something other than a code delimiter. */
 const UNCLEAR_PROSE = /\]\(|\$|~~~/;
 
