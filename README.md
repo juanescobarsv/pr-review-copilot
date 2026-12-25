@@ -1,5 +1,7 @@
 # PR Review Copilot: a pull request reviewer with measured quality
 
+Reviews pull requests with Claude. On 42 synthetic PRs it was never tuned on, with one model call per PR and no filter, Sonnet found 97% of the labelled issues, and about half of what it reported was correct.
+
 ![evals badge](docs/badges/evals.svg) ![version](https://img.shields.io/badge/version-v1.4.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
 > **Portfolio:** this is one of ten projects. Case studies, architecture diagrams and proof for all of them: https://juanescobar.vercel.app
@@ -92,7 +94,7 @@ The same `ReviewEngine` event stream serves the web app, the e2e suite (recorded
 
 ## Key decisions: why X over Y
 
-- **Messages loop in production, Agent SDK for evals and local** instead of the Agent SDK everywhere: the SDK deploys on Vercel but no live turn could be proven without API credit ([ADR-027](docs/decisions.md)).
+- **Messages loop in production, `claude-cli` for evals and local Live mode** instead of the Agent SDK everywhere: the SDK deploys on Vercel but no live turn could be proven without API credit, so its engine is unmeasured ([ADR-027](docs/decisions.md), [ADR-050](docs/decisions.md)).
 - **Budget guard in Postgres** instead of Upstash or per-IP rate limiting: one table reserves and reconciles the daily spend, with no extra service, and the deployment is already gated ([ADR-005](docs/decisions.md), [ADR-018](docs/decisions.md)).
 - **No in-app auth:** the original demo was private and invite-only (ADR-009). The public demo is read-only and replay-only, so there is still nothing to log in to.
 - **Per-server nonce delimiters around PR content** instead of fixed markers: a diff cannot forge a closing line it cannot predict, which keeps untrusted text as data ([ADR-038](docs/decisions.md)).
