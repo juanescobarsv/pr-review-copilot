@@ -9,7 +9,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages/messages";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { createRepoContextServer } from "@prc/mcp-server";
+import { MAX_RESULT_BYTES, createRepoContextServer } from "@prc/mcp-server";
 import {
   GitHubError,
   buildDiffIndex,
@@ -64,7 +64,8 @@ export interface MessagesEngineOptions {
 
 const DEFAULT_BACKOFF: readonly [number, number] = [1000, 3000];
 const DEFAULT_MAX_TOKENS = 4096;
-const MAX_TOOL_RESULT_CHARS = 60_000;
+/** A backstop above the server's own cap plus its wrapper, so it never cuts the closing delimiter. */
+const MAX_TOOL_RESULT_CHARS = MAX_RESULT_BYTES + 2_000;
 const MAX_INPUT_JSON = 4096;
 const USER_PROMPT =
   "Review this pull request. Start with get_pr_overview, read the diff, then answer with the JSON object described in the instructions.";

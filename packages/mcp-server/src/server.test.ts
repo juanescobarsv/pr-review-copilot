@@ -419,6 +419,13 @@ describe("selectReviewableFiles", () => {
     expect(r.skippedFiles).toContain("src/f00.ts");
   });
 
+  it("keeps the largest file when no file fits the line limit", () => {
+    const r = selectReviewableFiles([f("big.ts", 3500), f("bigger.ts", 4000)]);
+    expect(r.selected.map((x) => x.filename)).toEqual(["bigger.ts"]);
+    expect(r.skippedFiles).toEqual(["big.ts"]);
+    expect(r.partial).toBe(true);
+  });
+
   it("flags partial above 3,000 changed lines and drops names failing RepoPath", () => {
     const r = selectReviewableFiles([
       f("a.ts", 2000),

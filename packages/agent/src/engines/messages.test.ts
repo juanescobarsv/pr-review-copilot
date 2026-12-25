@@ -137,6 +137,38 @@ beforeAll(async () => {
 });
 
 describe("MessagesLoopEngine", () => {
+  it("never cuts the closing delimiter or the meta line off a large tool result", async () => {
+    const files = Array.from({ length: 160 }, (_, i) => ({
+      filename: `src/${'"'.repeat(60)}${"p".repeat(120)}${i}.ts`,
+      status: "modified" as const,
+      additions: 1,
+      deletions: 0,
+      changes: 1,
+      patch: "@@ -1 +1 @@\n-a\n+b\n",
+    }));
+    const github: GitHubReadPort = {
+      ...fx.port,
+      getPullRequest: async (pr) => ({
+        ...(await fx.port.getPullRequest(pr)),
+        body: "\n".repeat(4000),
+      }),
+      listChangedFiles: async () => files,
+    };
+    const { calls } = await collect(
+      [
+        () => msg([toolUse("t1", "get_pr_overview")], "tool_use"),
+        () => msg([text("{}")], "end_turn"),
+      ],
+      { deps: { github } },
+    );
+    const sent = JSON.parse(JSON.stringify(calls[1]?.messages.at(-1)?.content)) as Array<{
+      content: string;
+    }>;
+    const out = sent[0]?.content ?? "";
+    expect(out.length).toBeGreaterThanOrEqual(60_000);
+    expect(out).toMatch(/<<<END UNTRUSTED nonce=[0-9a-f]+>>>(\nmeta: .*)?$/);
+  });
+
   it("runs the tool loop, caches tools and the latest tool result, and validates the answer", async () => {
     const { events, calls } = await collect([
       () => msg([toolUse("t1", "get_pr_overview")], "tool_use"),
