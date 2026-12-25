@@ -3,6 +3,9 @@
  * PR content, so nothing here may notify people, load remote resources or smuggle invisible text.
  */
 
+import type { Nodes } from "mdast";
+import { fromMarkdown } from "mdast-util-from-markdown";
+
 // Same set as components/review/reveal-hidden.ts, plus control characters other than tab/newline.
 const HIDDEN =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}\u{1D173}-\u{1D17A}]/gu;
@@ -35,11 +38,13 @@ export function isGitHubUrl(raw: string): boolean {
   }
 }
 
-/** Makes prose safe to post: no mentions, cross-repo refs, images, raw HTML or foreign links. */
-export function neutralizeMarkdown(input: string): string {
-  let t = revealHiddenChars(input);
+/** Fence languages GitHub acts on: it applies a suggestion and renders the others. */
+const ACTIVE_FENCE = /(`{3,}|~{3,})([ \t]*)(suggestion|mermaid|math|geojson|topojson|stl)/gi;
+
+/** Rewrites text that GitHub reads as prose. Control characters may stand for removed code. */
+function neutralizeProse(input: string): string {
   // Character references could spell a mention or a tag; `&` and `<` become literal text.
-  t = t.replace(/&(?=#|[A-Za-z0-9]+;)/g, "&amp;");
+  let t = input.replace(/&(?=#|[A-Za-z0-9]+;)/g, "&amp;");
   // Raw HTML (tags, comments, autolinks in angle brackets) becomes literal text.
   t = t.replace(/</g, "&lt;");
   // Images never load; the alt text stays.
@@ -65,8 +70,94 @@ export function neutralizeMarkdown(input: string): string {
   // Cross-repository issue and PR references.
   t = t.replace(/([\w.-]{1,100}\/[\w.-]{1,100})#(?=\d)/g, `$1${FULLWIDTH_HASH}`);
   // A model-written suggestion fence would be applied by GitHub as a code change.
-  t = t.replace(/(`{3,}|~{3,})([ \t]*)suggestion/gi, "$1$2(suggestion)");
-  return t;
+  return t.replace(ACTIVE_FENCE, "$1$2($3)");
+}
+
+interface CodeRange {
+  start: number;
+  end: number;
+}
+
+/** Code spans and fenced blocks, in order. `safe` is false when a link definition is present. */
+function findCode(markdown: string): { ranges: CodeRange[]; safe: boolean } {
+  const ranges: CodeRange[] = [];
+  let safe = true;
+  const walk = (node: Nodes): void => {
+    if (node.type === "definition") safe = false;
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if ((node.type === "inlineCode" || node.type === "code") && start !== undefined && end) {
+      // Indented code has no marker, and a GitHub footnote can turn it into prose: not kept.
+      if (/[`~]/.test(markdown[start] ?? "")) ranges.push({ start, end });
+    }
+    if ("children" in node) for (const child of node.children) walk(child);
+  };
+  walk(fromMarkdown(markdown));
+  return { ranges, safe };
+}
+
+/** Constructs that GitHub reads before, or differently from, the code spans CommonMark finds. */
+const AMBIGUOUS = [
+  // A table row splits at `|` even inside backticks. This is its delimiter row.
+  /^(?=.*-)(?=.*[|:])[\s|:>*+\-\d.)]+$/m,
+  // Footnote definitions.
+  /\[\^[^\]\n]+\]:/,
+  // A bare URL swallows the backtick that follows it.
+  /(?::\/\/|www\.|mailto:|xmpp:)\S*\u0001/i,
+];
+
+/** Neutralises the prose and keeps the code verbatim, or null when the two cannot be told apart. */
+function keepCode(text: string): string | null {
+  const { ranges } = findCode(text);
+  if (ranges.length === 0) return null;
+  // Control characters were already made visible, so these placeholders cannot be forged.
+  const code: string[] = [];
+  let stashed = "";
+  let at = 0;
+  for (const { start, end } of ranges) {
+    const raw = text.slice(start, end);
+    const fence = /^(?:`{3,}[^`\r\n]*|~{3,}.*)(?=[\r\n]|$)/.exec(raw)?.[0] ?? "";
+    stashed += `${text.slice(at, start)}\u0001${String(code.length)}\u0002`;
+    code.push(neutralizeProse(fence) + raw.slice(fence.length));
+    at = end;
+  }
+  stashed = neutralizeProse(stashed + text.slice(at));
+  if (AMBIGUOUS.some((re) => re.test(stashed))) return null;
+
+  const kept: CodeRange[] = [];
+  let out = "";
+  at = 0;
+  for (const m of stashed.matchAll(/\u0001(\d+)\u0002/g)) {
+    out += stashed.slice(at, m.index);
+    const start = out.length;
+    out += code[Number(m[1])] ?? "";
+    kept.push({ start, end: out.length });
+    at = m.index + m[0].length;
+  }
+  out += stashed.slice(at);
+  // Rewriting the prose can move a code boundary: all kept code must still parse as code.
+  const check = findCode(out);
+  const found = new Set(check.ranges.map((r) => `${String(r.start)}-${String(r.end)}`));
+  const same = kept.every((r) => found.has(`${String(r.start)}-${String(r.end)}`));
+  return check.safe && same ? out : null;
+}
+
+/**
+ * Makes text safe to post: no mentions, cross-repo refs, images, raw HTML or foreign links. GitHub
+ * processes none of these inside code spans and fences, so code is kept verbatim. When it is not
+ * certain what is code, everything is treated as prose: safe, though quoted code may then change.
+ */
+export function neutralizeMarkdown(input: string, options: { keepCode?: boolean } = {}): string {
+  const text = revealHiddenChars(input);
+  const kept = (options.keepCode ?? true) && /[`~]/.test(text) ? keepCode(text) : null;
+  return kept ?? neutralizeProse(text);
+}
+
+/** The same for text placed inside a line (titles): one line, never a block of its own. */
+export function neutralizeInline(input: string, options: { keepCode?: boolean } = {}): string {
+  // The prefix makes it a paragraph, so `~~~` or four spaces cannot start a code block.
+  const line = input.replace(/\s+/g, " ").trim();
+  return neutralizeMarkdown(`x ${line}`, options).slice(2);
 }
 
 /** Reveal markers the tool layer adds to displayed code. */

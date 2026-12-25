@@ -349,7 +349,15 @@ export async function startRun(
             engineKind !== "replay" &&
             e.errorCode === "internal";
           if (crashed && !modelWasCalled(e)) await settle(capUsd, true);
-          else await settle(e.costUsd, modelWasCalled(e));
+          else {
+            // A request cut off by a cancel or the time limit may still be billed: count its
+            // estimate and keep the run slot, or repeated cancels would bypass the daily limits.
+            const unsettled = e.unsettledCostUsd;
+            await settle(
+              e.costUsd + (unsettled ?? 0),
+              unsettled !== undefined || modelWasCalled(e),
+            );
+          }
         }
         yield e;
       }

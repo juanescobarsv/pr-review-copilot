@@ -785,6 +785,10 @@
               "sdkCostUsd": {
                 "type": "number",
                 "minimum": 0
+              },
+              "unsettledCostUsd": {
+                "type": "number",
+                "minimum": 0
               }
             },
             "required": [

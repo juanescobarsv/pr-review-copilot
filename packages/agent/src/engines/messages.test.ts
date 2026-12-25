@@ -356,6 +356,36 @@ describe("MessagesLoopEngine", () => {
     });
   });
 
+  it("reports an estimate for a request that was cut off before its usage arrived", async () => {
+    const hang: Step = () => new Promise<Message>(() => undefined);
+    const first = finishedOf((await collect([hang], { limits: { timeoutMs: 40 } })).events);
+    expect(first).toMatchObject({ status: "timed_out", turns: 0, costUsd: 0 });
+    // At least the full output allowance, and well under the per-run cap.
+    const output = computeCostUsd("claude-haiku-5-5", [
+      { inputTokens: 0, outputTokens: 4096, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    ]);
+    expect(first.unsettledCostUsd).toBeGreaterThan(output);
+    expect(first.unsettledCostUsd).toBeLessThan(0.75);
+
+    const later = await collect([() => msg([toolUse("t1", "get_pr_overview")], "tool_use"), hang], {
+      limits: { timeoutMs: 400 },
+    });
+    const end = finishedOf(later.events);
+    expect(end).toMatchObject({ status: "timed_out", turns: 1 });
+    expect(end.unsettledCostUsd).toBeGreaterThan(0);
+  });
+
+  it("reports no estimate when every request was answered or refused", async () => {
+    const done = await collect([() => msg([text("{}")], "end_turn")]);
+    expect(finishedOf(done.events)).not.toHaveProperty("unsettledCostUsd");
+    const refused = await collect([
+      () => {
+        throw Anthropic.APIError.generate(401, {}, "no", new Headers());
+      },
+    ]);
+    expect(finishedOf(refused.events)).not.toHaveProperty("unsettledCostUsd");
+  });
+
   it("maps GitHub failures to fixed codes without calling the model", async () => {
     const { events, calls } = await collect([() => msg([text("{}")], "end_turn")], {
       deps: { github: failingGitHubPort() },

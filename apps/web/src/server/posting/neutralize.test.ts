@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { fromMarkdown } from "mdast-util-from-markdown";
 import {
   cleanSuggestion,
   fenceFor,
   isGitHubUrl,
+  neutralizeInline,
   neutralizeMarkdown,
   revealHiddenChars,
   suggestionBlock,
@@ -75,6 +77,103 @@ describe("neutralizeMarkdown", () => {
 
   it("disarms a model-written suggestion fence in prose", () => {
     expect(neutralizeMarkdown("```suggestion\nx\n```")).not.toMatch(/```\s*suggestion/);
+  });
+});
+
+/** What GitHub would treat as prose: the text of every node that is not code. */
+function proseOf(markdown: string): string {
+  const out: string[] = [];
+  const walk = (n: { type: string; value?: string; children?: unknown[] }) => {
+    if (n.type === "text" || n.type === "html") out.push(n.value ?? "");
+    for (const c of n.children ?? []) walk(c as typeof n);
+  };
+  walk(fromMarkdown(markdown) as Parameters<typeof walk>[0]);
+  return out.join("\n");
+}
+
+describe("neutralizeMarkdown leaves code alone", () => {
+  it.each([
+    "Return `Promise<User[]>` here.",
+    "`if (!['admin','owner'].includes(role)) deny()`",
+    "Call `handlers[name](req, res)` instead.",
+    "Add `@Injectable()` to the class.",
+    "`a && b &lt; c` and ``x ` @octocat``",
+    "```ts\n@Injectable()\nclass A<T> { m = handlers[name](req); }\n```",
+    "~~~\nfetch('https://api.test/x')\n~~~",
+    "- item\n\n  ```sql\n  select a <> b -- @x\n  ```\n- `![a](b)`",
+    "Use `${a}` and `${b}<c>` in [`handlers[0]`](https://github.com/o/r).",
+  ])("keeps %j", (text) => {
+    expect(neutralizeMarkdown(text)).toBe(text);
+  });
+
+  it("still defuses prose around code", () => {
+    const out = neutralizeMarkdown(
+      "`a<b>` @octocat <b>x</b> [`c[0]`](https://evil.test) `d`@org/team ![`e`](https://evil.test/p.png)",
+    );
+    expect(out).toContain("`a<b>`");
+    expect(out).toContain("`c[0]` [link removed]");
+    expect(out).toContain("[image removed: `e`]");
+    expect(out).not.toContain("evil.test");
+    expect(out).not.toMatch(/@(octocat|org)/);
+    expect(out).toContain("&lt;b>x&lt;/b>");
+  });
+
+  it.each([
+    ["escaped backticks", "\\`@octocat\\`"],
+    ["an unmatched run", "`@octocat"],
+    ["runs of different length", "``@octocat`"],
+    ["a span closed on the next line", "`a\nb` @octocat `c`"],
+    ["spans that end at a blank line", "`a\n\n@octocat `b`"],
+    ["spans that end at a list item", "`a\n- @octocat `b`"],
+    ["a backtick inside an HTML attribute", '<a title="`">`@octocat`'],
+    ["a table cell that splits a span", "| a | b |\n|---|---|\n| `x | @octocat` |"],
+    ["a table without outer pipes", "a | b\n-|-\n`x | @octocat`"],
+    ["a backtick swallowed by a bare URL", "https://github.com/a` x` `@octocat` `"],
+    ["a footnote read as a definition", "> [^1]: a '`\n> '\n> `@octocat` `b`"],
+    ["a definition title", "- [x]: /a '`\n  '\n  `@octocat` `b`"],
+    ["indented code", "x\n\n    @octocat"],
+    ["forged placeholders", "\u00010\u0002 `a` @octocat"],
+    ["an entity", "&#96;@octocat&#96;"],
+  ])("does not mistake prose for code: %s", (_n, text) => {
+    const out = neutralizeMarkdown(text);
+    expect(out).not.toMatch(/(^|[^A-Za-z0-9])@octocat/);
+  });
+
+  it.each(["suggestion", "Suggestion", "&#115;uggestion", "mermaid", "geojson", "math"])(
+    "never leaves a fence GitHub would act on: %s",
+    (lang) => {
+      const out = neutralizeMarkdown(`~~~~ ${lang}\na<b\n~~~~`);
+      const [node] = fromMarkdown(out).children;
+      expect(node?.type).toBe("code");
+      expect(node?.type === "code" && node.lang).not.toMatch(/^(suggestion|mermaid|geojson|math)/i);
+      expect(out).toContain("a<b");
+    },
+  );
+
+  it("leaves no mention, link or tag in the prose of generated mixes", () => {
+    const parts = ["`", "``", "```\n", "\n", "\n\n", "- ", "> ", "@octocat", " ", "\\", "<b>"];
+    parts.push("[a](https://evil.test)", "https://github.com/x", "|", "|-|-|\n", "[x]: ");
+    let seed = 7;
+    const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let i = 0; i < 3000; i++) {
+      const text = Array.from({ length: 12 }, () => parts[next(parts.length)]).join("");
+      const prose = proseOf(neutralizeMarkdown(text));
+      expect(prose, JSON.stringify(text)).not.toMatch(/(^|[^A-Za-z0-9])@octocat|evil\.test/);
+    }
+  });
+
+  it("stays fast on pathological code", () => {
+    for (const bad of ["`a".repeat(2000), "`a` ".repeat(1250), "> ".repeat(2000) + "`a`"]) {
+      const t0 = performance.now();
+      neutralizeMarkdown(bad);
+      expect(performance.now() - t0).toBeLessThan(500);
+    }
+  });
+
+  it("treats a title as one line of inline text", () => {
+    expect(neutralizeInline("Return\n`Map<K, V>` early")).toBe("Return `Map<K, V>` early");
+    expect(neutralizeInline("    @octocat")).not.toContain("@octocat");
+    expect(neutralizeInline("~~~ @octocat")).not.toContain("@octocat");
   });
 });
 

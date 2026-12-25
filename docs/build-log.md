@@ -202,3 +202,11 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 - `POST /api/runs` refuses a foreign `Origin` (403) and any content type other than JSON (415). Clients without an `Origin` header, such as curl, still work. The origin check is shared with the posting route, which stays stricter.
 - The MCP server shows every invisible or direction-changing character in PR content as a `⟨U+XXXX⟩` marker, the same set the UI marks. Recorded eval results predate this; no model was run.
 - Posted comments also defuse mentions inside underscore emphasis. All pages send `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff` and a referrer policy.
+
+## Review accuracy fixes (2026-12-24)
+
+- Posted comments keep quoted code exactly; mentions, links and HTML in prose are still defused. Of the 262 stored eval comments, 35 bodies changed when posted before and 3 change now, all in prose.
+- Different defects on the same lines are no longer merged into one comment. Paths written as `./src/a.ts` anchor, and null optional fields no longer cost the repair turn.
+- Cancelled and timed-out runs count against the daily budget and run limit when a model request was in flight.
+- After a lost response, a retry reports the comments that are on GitHub, not the new selection. A pure rename no longer marks a review partial.
+- No model was run and no published eval score changed. The scores predate the merge change and cannot be recomputed, because raw model answers were not stored (docs/evals.md). ADR-058.

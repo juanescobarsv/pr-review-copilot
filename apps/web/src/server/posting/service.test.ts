@@ -275,6 +275,59 @@ describeDb("postReview", () => {
     });
   });
 
+  it("after a lost response, a retry reports the comments GitHub has, not the new selection", async () => {
+    await withTestDb(async (db) => {
+      const id = await seed(db);
+      const github = new FixtureWriteAdapter();
+      let lookups = 0;
+      const writer: GitHubWritePort = {
+        findReviewByMarker: async (pr, marker) => {
+          // The second lookup fails: that attempt must not replace the stored selection either.
+          if (++lookups === 2) throw new GitHubError("network");
+          return github.findReviewByMarker(pr, marker);
+        },
+        createReview: async (pr, input) => {
+          await github.createReview(pr, input);
+          throw new GitHubError("network");
+        },
+      };
+      const d = deps(db, { writePort: () => writer });
+      const lost = await postReview({ runId: id, commentIdxs: [0] }, d);
+      expect(lost).toMatchObject({ ok: false, reason: "post_failed" });
+      expect(!lost.ok && lost.message).not.toContain("Nothing was posted");
+      expect(reason(await postReview({ runId: id, commentIdxs: [1] }, d))).toBe("post_failed");
+      const out = await postReview({ runId: id, commentIdxs: [1] }, d);
+      expect(out).toMatchObject({ ok: true, alreadyPosted: true, commentIdxs: [0] });
+      expect(github.reviews).toHaveLength(1);
+      const [row] = await db.select().from(postedReviews).where(eq(postedReviews.runId, id));
+      expect(row).toMatchObject({ status: "posted", commentIdxs: [0] });
+      expect((row?.payload as CreateReviewInput).comments[0]?.body).toContain("T0");
+    });
+  });
+
+  it("a retry after a clean rejection stores the new selection", async () => {
+    await withTestDb(async (db) => {
+      const id = await seed(db);
+      const github = new FixtureWriteAdapter();
+      let reject = true;
+      const writer: GitHubWritePort = {
+        findReviewByMarker: (pr, marker) => github.findReviewByMarker(pr, marker),
+        createReview: async (pr, input) => {
+          if (reject) throw new GitHubError("unprocessable");
+          return github.createReview(pr, input);
+        },
+      };
+      const d = deps(db, { writePort: () => writer });
+      await postReview({ runId: id, commentIdxs: [0] }, d);
+      reject = false;
+      const out = await postReview({ runId: id, commentIdxs: [1] }, d);
+      expect(out).toMatchObject({ ok: true, alreadyPosted: false, commentIdxs: [1] });
+      const [row] = await db.select().from(postedReviews).where(eq(postedReviews.runId, id));
+      expect(row).toMatchObject({ status: "posted", commentIdxs: [1] });
+      expect((row?.payload as CreateReviewInput).comments[0]?.body).toContain("T1");
+    });
+  });
+
   it("returns success with the review URL when the final status update fails", async () => {
     await withTestDb(async (db) => {
       const id = await seed(db);

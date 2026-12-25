@@ -86,6 +86,15 @@ confidence filter is free (offline).
 
 **What these numbers cannot say.**
 
+- They were measured with an older validation step. Until 2026-12-24 it merged findings that shared
+  a category and overlapping lines, even when they were different defects; now only repeats with the
+  same title merge. It also accepts `./` paths and null optional fields. The stored reviews are the
+  merged output (the raw answers were not kept), so the scores cannot be recomputed, and no model
+  was run again. The effect is unmeasured and could go either way: more separate findings can match
+  more labels, but can also add false positives.
+- Critical recall counts labels matched by their own comment. The one critical label both models miss
+  without the filter, `transcript-no-access-check`, is described in both reviews, inside a comment
+  that also covers a second defect; one comment can match only one label.
 - One trial and one run per configuration: run-to-run spread is unmeasured.
 - Labels were written by Claude agents and audited by other Claude agents, not by a human; label
   disputes the authors flagged are in the build log.

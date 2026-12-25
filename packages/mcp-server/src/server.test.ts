@@ -372,6 +372,18 @@ describe("checkPaths", () => {
 });
 
 describe("selectReviewableFiles", () => {
+  it("lists a pure rename as skipped without calling the review partial", () => {
+    const rename = { status: "renamed" as const, previousFilename: "src/old.ts" };
+    const none = { additions: 0, deletions: 0, changes: 0 };
+    const r = selectReviewableFiles([{ filename: "src/new.ts", ...rename, ...none }]);
+    expect(r).toEqual({ selected: [], skippedFiles: ["src/new.ts"], partial: false });
+    // A rename with edits whose patch was dropped did lose content.
+    const edited = { additions: 2, deletions: 1, changes: 3 };
+    expect(selectReviewableFiles([{ filename: "src/new.ts", ...rename, ...edited }]).partial).toBe(
+      true,
+    );
+  });
+
   const f = (filename: string, changes = 10, extra: Partial<ChangedFile> = {}): ChangedFile => ({
     filename,
     status: "modified",

@@ -256,6 +256,8 @@ async function pipeline(
   const requests: TokenUsage[] = [];
   let turns = 0;
   let sdkCostUsd: number | undefined;
+  /** A prompt was sent and its result message has not arrived. */
+  let awaitingResult = false;
   let seq = 0;
   const pending = new Map<string, PendingTool>();
   let current: { id: string; usage: TokenUsage; no: number } | null = null;
@@ -357,6 +359,7 @@ async function pipeline(
         }
       } else if (m.type === "result") {
         flushTurn();
+        awaitingResult = false;
         sdkCostUsd = finite(m.total_cost_usd);
         return m;
       }
@@ -434,6 +437,7 @@ async function pipeline(
     } catch {
       throw new RunStop("failed", "engine_unavailable", MESSAGES.sdk_start);
     }
+    awaitingResult = true;
     prompts.push(
       userTurn(
         "Review this pull request using the tools, then answer with the JSON review object.",
@@ -455,6 +459,7 @@ async function pipeline(
           if (turns >= limits.maxTurns) throw new RepairLimitError("max_turns");
           if (cost() >= limits.maxCostUsd) throw new RepairLimitError("max_budget");
           emit({ type: "status", t: t(), phase: "repairing" });
+          awaitingResult = true;
           prompts.push(userTurn(prompt));
           let r: ResultMessage;
           try {
@@ -509,6 +514,16 @@ async function pipeline(
 
   flushTurn();
   closePending();
+  // Cut off while the SDK was working: assume one more request like the last one, or the whole cap
+  // when no request has reported its size yet.
+  const lastRequest = requests[requests.length - 1];
+  const unsettledCostUsd =
+    awaitingResult && (status === "cancelled" || status === "timed_out")
+      ? Math.min(
+          lastRequest ? computeCostUsd(input.model, [lastRequest]) : limits.maxCostUsd,
+          limits.maxCostUsd,
+        )
+      : undefined;
   emit({
     type: "run.finished",
     t: t(),
@@ -519,5 +534,6 @@ async function pipeline(
     usage: total,
     costUsd: cost(),
     ...(sdkCostUsd !== undefined ? { sdkCostUsd } : {}),
+    ...(unsettledCostUsd !== undefined ? { unsettledCostUsd } : {}),
   });
 }

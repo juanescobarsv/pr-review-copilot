@@ -2,6 +2,7 @@ import {
   EvalCaseResult,
   EvalMetrics,
   promptTokens,
+  stripPathPrefix,
   type EvalCase,
   type EvalLabel,
   type ReviewComment,
@@ -28,11 +29,6 @@ export interface MatchOutcome {
   predictions: number;
   /** Matched comments of severity `minor` and above. */
   truePositives: number;
-}
-
-/** Leading `./` or `/` never changes which file a comment points at. */
-function normalizePath(path: string): string {
-  return path.replace(/^(?:\.\/|\/)+/, "");
 }
 
 /** Distance from one line to a closed range; 0 inside it. */
@@ -77,9 +73,9 @@ export function matchPredictions(
     const candidates: Candidate[] = [];
     comments.forEach((comment, commentIndex) => {
       if ((comment.severity === "info") !== wantInfo) return;
-      const path = normalizePath(comment.path);
+      const path = stripPathPrefix(comment.path);
       labels.forEach((label, labelIndex) => {
-        if (normalizePath(label.path) !== path) return;
+        if (stripPathPrefix(label.path) !== path) return;
         if (!label.categories.includes(comment.category)) return;
         const distance = lineDistance(comment, label);
         if (distance > tolerance) return;

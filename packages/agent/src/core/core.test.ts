@@ -264,6 +264,20 @@ describe("validateReview basics", () => {
   });
 });
 
+describe("harmless shape slips", () => {
+  it.each(["./src/a.ts", "/src/a.ts"])("anchors a path written as %s", (path) => {
+    const r = ok(review([comment({ path })]));
+    expect(r.result.comments).toMatchObject([{ path: "src/a.ts", line: 2 }]);
+    expect(r.stats.folded).toBe(0);
+  });
+
+  it("treats null optional fields as absent", () => {
+    const r = ok(review([comment({ endLine: null, suggestion: null, confidence: null })]));
+    expect(r.result.comments).toHaveLength(1);
+    expect(r.result.comments[0]).not.toHaveProperty("endLine");
+  });
+});
+
 describe("merging duplicates", () => {
   it("merges overlapping lines with same path and category", () => {
     const r = ok(
@@ -281,6 +295,39 @@ describe("merging duplicates", () => {
     expect(m?.endLine).toBe(4);
     expect(m?.body).toContain("first");
     expect(m?.body).toContain("second");
+  });
+
+  it("keeps different defects on the same lines apart, with their own title and suggestion", () => {
+    const r = ok(
+      review([
+        comment({ line: 2, endLine: 5, title: "Any user can export any ticket", body: "IDOR" }),
+        comment({ line: 3, title: "Internal notes are leaked", suggestion: "const b = 22;" }),
+        comment({ line: 2, endLine: 5, title: "No rate limit", body: "Unbounded" }),
+      ]),
+    );
+    expect(r.stats.merged).toBe(0);
+    expect(r.result.comments.map((c) => c.title).sort()).toEqual([
+      "Any user can export any ticket",
+      "Internal notes are leaked",
+      "No rate limit",
+    ]);
+    expect(r.result.comments.find((c) => c.line === 3)?.suggestion).toBe("const b = 22;");
+  });
+
+  it("ignores case and punctuation when comparing titles", () => {
+    const r = ok(
+      review([
+        comment({ title: "Missing `await` on save." }),
+        comment({ title: "missing await on save" }),
+      ]),
+    );
+    expect(r.stats.merged).toBe(1);
+  });
+
+  it("does not merge when the joined body would be cut", () => {
+    const r = ok(review([comment({ body: "a".repeat(900) }), comment({ body: "b".repeat(900) })]));
+    expect(r.stats.merged).toBe(0);
+    expect(r.result.comments).toHaveLength(2);
   });
 
   it("merges chains and keeps identical bodies once", () => {
