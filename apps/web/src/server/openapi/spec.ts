@@ -74,6 +74,14 @@ export function buildOpenApi(): Record<string, unknown> {
               description: "Invalid request.",
               content: json("#/components/schemas/ApiError"),
             },
+            "403": {
+              description: "Cross-origin request refused.",
+              content: json("#/components/schemas/ApiError"),
+            },
+            "415": {
+              description: "The content type is not application/json.",
+              content: json("#/components/schemas/ApiError"),
+            },
             "429": {
               description: "Rate limited or daily budget exhausted.",
               content: json("#/components/schemas/ApiError"),

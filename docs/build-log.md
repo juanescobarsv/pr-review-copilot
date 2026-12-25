@@ -196,3 +196,9 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 - CI on main was red from a wall-clock assertion (206 ms against 200 ms). The bound is now 1.5 s; the quadratic case it guards against takes 3.8 to 15.9 s.
 - CI also runs the public-demo e2e suite. `cross-spawn` and `hono` updated in the lockfile; `pnpm audit --prod` is clean.
 - No model was run and no eval result changed.
+
+## Security hardening (2026-12-24)
+
+- `POST /api/runs` refuses a foreign `Origin` (403) and any content type other than JSON (415). Clients without an `Origin` header, such as curl, still work. The origin check is shared with the posting route, which stays stricter.
+- The MCP server shows every invisible or direction-changing character in PR content as a `⟨U+XXXX⟩` marker, the same set the UI marks. Recorded eval results predate this; no model was run.
+- Posted comments also defuse mentions inside underscore emphasis. All pages send `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff` and a referrer policy.

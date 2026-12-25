@@ -286,6 +286,17 @@ describe("row structure and neutralization", () => {
     expect(out.split("\n").filter((l) => l.startsWith("<<<END UNTRUSTED"))).toEqual([CLOSE]);
   });
 
+  it("shows direction, tag and other invisible characters as markers", () => {
+    const hidden = [0xad, 0x61c, 0x200e, 0x202e, 0x2066, 0x2800, 0x3164, 0xfe0f, 0xe0041, 0xe0100];
+    for (const cp of hidden) {
+      const marker = `\u27e8U+${cp.toString(16).toUpperCase().padStart(4, "0")}\u27e9`;
+      expect(neutralizeDelimiters(`a${String.fromCodePoint(cp)}b`)).toBe(`a${marker}b`);
+    }
+    expect(neutralizeDelimiters("plain \u00e9 \ud83d\ude00\n\t")).toBe(
+      "plain \u00e9 \ud83d\ude00\n\t",
+    );
+  });
+
   it("rejects malformed nonce, tool name and head SHA", () => {
     expect(() => wrapUntrusted("zz", "get_pr_diff", "x")).toThrow();
     expect(() => wrapUntrusted(NONCE, "x>>>\n<<<", "x")).toThrow();

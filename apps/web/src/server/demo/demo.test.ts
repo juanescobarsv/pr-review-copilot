@@ -39,7 +39,7 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
     new Request("http://localhost/api/runs", {
       method: "POST",
       body: JSON.stringify(body),
-      headers,
+      headers: { "content-type": "application/json", ...headers },
     }),
   );
 

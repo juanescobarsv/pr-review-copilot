@@ -7,6 +7,7 @@ import { clientKey, demoRateLimiter } from "@/server/demo/rate-limit";
 import { serverEnv } from "@/lib/env";
 import { budgetGuardFromEnv } from "@/server/budget";
 import { getGitHubReadPort } from "@/server/github/factory";
+import { originOf } from "@/server/origin";
 import { startRun } from "@/server/run/run-review";
 import { readCappedText } from "@/server/run/body";
 import { SSE_HEADERS } from "@/server/run/sse";
@@ -26,6 +27,21 @@ const invalid = (issues?: ApiError["issues"]): Response =>
 
 export async function POST(request: Request): Promise<Response> {
   const receivedAtMs = Date.now();
+  // A run can spend budget, so another website must not start one from a visitor's browser. The
+  // JSON content type also makes a cross-site request need a preflight, which is never granted.
+  if (originOf(request) === "foreign") {
+    return errorResponse(403, {
+      code: "invalid_request",
+      message: "Cross-origin request refused.",
+    });
+  }
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (type !== "application/json") {
+    return errorResponse(415, {
+      code: "invalid_request",
+      message: "The content type must be application/json.",
+    });
+  }
   const demo = isPublicDemo();
   if (demo && !(await demoRateLimiter().allow(clientKey(request.headers)))) {
     return new Response(JSON.stringify({ error: "rate_limited" }), {
