@@ -14,6 +14,8 @@ import { dailyBudget, reviewRuns } from "@/db/schema";
 import { describeDb, withTestDb, type TestDb } from "@/db/test-db";
 import { createBudgetGuard, type BudgetGuard } from "../budget";
 import { getGitHubReadPort } from "../github/factory";
+import { postReview, type PostDeps } from "../posting/service";
+import { FixtureWriteAdapter } from "../posting/write-adapters";
 import { startRun, type RunDeps, type StartRunResult } from "./run-review";
 import { decodeSse } from "./sse";
 
@@ -62,6 +64,8 @@ const live = (extra: Partial<ReviewRunRequest> = {}): ReviewRunRequest =>
     ...extra,
   }) as ReviewRunRequest;
 
+const COUPON_REF = { owner: "juanescobarsv", repo: "prc-sandbox", number: 7 };
+
 const budgetRow = async (db: TestDb) => (await db.select().from(dailyBudget))[0];
 
 describeDb("startRun", () => {
@@ -101,6 +105,86 @@ describeDb("startRun", () => {
       const [row] = await db.select().from(reviewRuns);
       expect(row?.source).toBe("live");
       expect(row?.traceId === null || typeof row?.traceId === "string").toBe(true);
+    });
+  });
+
+  describe("repository privacy and posting", () => {
+    /** The coupon fixture as a repository that is private or public, at run time or post time. */
+    const portWith = (repoPrivate: boolean): SkippingReadPort => {
+      const port = getGitHubReadPort(
+        { ref: COUPON_REF, sampleId: "coupon-redemption" },
+        { env: { GITHUB_ADAPTER: "fixture", GITHUB_TOKEN: undefined, GITHUB_POST_ALLOWLIST: [] } },
+      );
+      return {
+        ...port,
+        getPullRequest: async (pr) => ({ ...(await port.getPullRequest(pr)), repoPrivate }),
+      };
+    };
+
+    async function runThenPost(
+      db: TestDb,
+      privacy: { atRun: boolean; atPost: boolean },
+      allowlist = [`${COUPON_REF.owner}/${COUPON_REF.repo}`.toLowerCase()],
+    ) {
+      const { deps: d, work } = deps(db, { getPort: () => portWith(privacy.atRun) });
+      const r = await startRun(live(), Date.now(), d);
+      const evs = await events(r);
+      await Promise.all(work);
+      if (!r.ok) throw new Error("not started");
+      expect(evs.at(-1)).toMatchObject({ type: "run.finished", status: "succeeded" });
+      const [row] = await db.select().from(reviewRuns).where(eq(reviewRuns.id, r.runId));
+      const writer = new FixtureWriteAdapter();
+      let liveChecks = 0;
+      const post: PostDeps = {
+        db: asDb(db),
+        env: {
+          GITHUB_ADAPTER: "fixture",
+          GITHUB_TOKEN: undefined,
+          GITHUB_POST_ALLOWLIST: allowlist,
+        },
+        readPort: () => {
+          liveChecks++;
+          return portWith(privacy.atPost);
+        },
+        writePort: () => writer,
+      };
+      const outcome = await postReview({ runId: r.runId, commentIdxs: [0] }, post);
+      return { row, outcome, reviews: writer.reviews.length, liveChecks };
+    }
+
+    it("a live run of an allowlisted private repository can be posted", async () => {
+      await withTestDb(async (db) => {
+        const r = await runThenPost(db, { atRun: true, atPost: true });
+        expect(r.row?.repoPrivate).toBe(true);
+        expect(r.outcome).toMatchObject({ ok: true, alreadyPosted: false });
+        expect(r.reviews).toBe(1);
+        expect(r.liveChecks).toBe(1);
+      });
+    });
+
+    it("a run of a public repository is stored as public and refused before any GitHub call", async () => {
+      await withTestDb(async (db) => {
+        const r = await runThenPost(db, { atRun: false, atPost: true });
+        expect(r.row?.repoPrivate).toBe(false);
+        expect(r.outcome).toMatchObject({ ok: false, reason: "repo_public" });
+        expect([r.reviews, r.liveChecks]).toEqual([0, 0]);
+      });
+    });
+
+    it("a repository made public after the run is still refused by the live check", async () => {
+      await withTestDb(async (db) => {
+        const r = await runThenPost(db, { atRun: true, atPost: false });
+        expect(r.outcome).toMatchObject({ ok: false, reason: "repo_public" });
+        expect([r.reviews, r.liveChecks]).toEqual([0, 1]);
+      });
+    });
+
+    it("a private repository outside the allowlist is still refused", async () => {
+      await withTestDb(async (db) => {
+        const r = await runThenPost(db, { atRun: true, atPost: true }, ["acme/other"]);
+        expect(r.outcome).toMatchObject({ ok: false, reason: "not_allowlisted" });
+        expect([r.reviews, r.liveChecks]).toEqual([0, 0]);
+      });
     });
   });
 

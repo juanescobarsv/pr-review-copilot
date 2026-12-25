@@ -210,6 +210,7 @@ function baseColumns(acc: Acc) {
       ? {
           headSha: pr.headSha,
           baseSha: pr.baseSha ?? null,
+          repoPrivate: pr.repoPrivate ?? null,
           partial: pr.partial,
           skippedFiles: pr.skippedFiles.map(cleanString),
         }
