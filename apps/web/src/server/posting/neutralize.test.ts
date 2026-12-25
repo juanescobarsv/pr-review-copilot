@@ -15,6 +15,12 @@ describe("neutralizeMarkdown", () => {
     expect(out).toContain("a@b.io");
   });
 
+  it("defuses mentions inside underscore emphasis", () => {
+    const out = neutralizeMarkdown("_@octocat_ __@octocat__ _@org/team_ a_b@c.io");
+    expect(out).not.toMatch(/_@(octocat|org)/);
+    expect(out).toContain("a_b@c.io");
+  });
+
   it("defuses cross-repo references and owner/repo@sha", () => {
     const out = neutralizeMarkdown("see evil/repo#12 and evil/repo@abcdef1234567");
     expect(out).not.toContain("evil/repo#12");

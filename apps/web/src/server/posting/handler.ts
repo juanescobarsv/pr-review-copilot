@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { originOf } from "@/server/origin";
 import type { PostRefusal } from "./reasons";
 import { postReview, type PostDeps, type PostOutcome } from "./service";
 
@@ -31,20 +32,6 @@ const json = (body: unknown, status: number): Response =>
 const fail = (reason: PostRefusal, message: string): Response =>
   json({ ok: false, reason, message }, STATUS[reason]);
 
-/** Browsers send `Origin` on POSTs; a missing or mismatching one is refused. */
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (origin === null) return false;
-  try {
-    const host = new URL(origin).host;
-    // Next may rewrite `request.url` to `localhost` when bound to 127.0.0.1, so the Host header
-    // the browser actually used is accepted as well.
-    return host === new URL(request.url).host || host === request.headers.get("host");
-  } catch {
-    return false;
-  }
-}
-
 export function outcomeResponse(outcome: PostOutcome): Response {
   return outcome.ok
     ? json(
@@ -66,7 +53,7 @@ export async function handlePost(
   runId: string,
   deps: PostDeps,
 ): Promise<Response> {
-  if (!sameOrigin(request)) {
+  if (originOf(request) !== "same") {
     return json(
       { ok: false, reason: "forbidden_origin", message: "Cross-origin request refused." },
       403,

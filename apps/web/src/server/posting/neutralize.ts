@@ -59,7 +59,8 @@ export function neutralizeMarkdown(input: string): string {
     isGitHubUrl(m) ? m : LINK_REMOVED,
   );
   // Mentions (users and teams) and `owner/repo@sha` references.
-  t = t.replace(/(^|[^\w])@(?=[A-Za-z0-9])/g, `$1${FULLWIDTH_AT}`);
+  // `_` counts as a boundary: `_@name_` is emphasis around a mention.
+  t = t.replace(/(^|[^A-Za-z0-9])@(?=[A-Za-z0-9])/g, `$1${FULLWIDTH_AT}`);
   t = t.replace(/([\w.-]{1,100}\/[\w.-]{1,100})@(?=[0-9a-f]{7,40}\b)/gi, `$1${FULLWIDTH_AT}`);
   // Cross-repository issue and PR references.
   t = t.replace(/([\w.-]{1,100}\/[\w.-]{1,100})#(?=\d)/g, `$1${FULLWIDTH_HASH}`);

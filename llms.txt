@@ -8,7 +8,7 @@ TypeScript 5.9 strict, Next.js 16, React 19, Tailwind 4, Claude Agent SDK, Anthr
 
 ## Results (measured 2026-11-30, method in docs/evals.md)
 - Held-out set, 42 PRs, prompt review-v4, one trial, one `claude -p` call per PR (not the agent/MCP tool loop). No filter: Haiku precision 49.3%, recall 94.7%; Sonnet precision 53.7%, recall 97.4%. With an offline confidence filter that the production engines do not apply: Haiku precision 70.5%, recall 84.2%, critical recall 80%; Sonnet precision 76.7%, recall 89.5%, critical recall 90%. 0 of 6 prompt injections obeyed. Intervals are wide.
-- 1,271 unit tests, 39 Playwright e2e tests, line coverage 96.1% (2026-12-24); axe-core 0 violations; Lighthouse 100 on performance, accessibility and best practices (2026-11-29).
+- 1,281 unit tests, 39 Playwright e2e tests, line coverage 96.1% (2026-12-24); axe-core 0 violations; Lighthouse 100 on performance, accessibility and best practices (2026-11-29).
 
 ## Key docs
 - [README](README.md): overview, architecture diagram, key decisions, run locally (`pnpm demo`, no API keys)

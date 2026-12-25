@@ -20,7 +20,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
  * Inside the block (see `neutralizeDelimiters`):
  * - every run of three or more `<` is broken by a visible `\u00b7` (`<<<` becomes `<\u00b7<<`, six `<` become `<\u00b7<\u00b7<\u00b7<\u00b7<<`), so
  *   content never contains a delimiter; look-alikes (fullwidth, small, double-less-than) are
- *   mapped to `<` first, and zero-width characters and the BOM are shown as a visible marker such as `\u27e8U+200B\u27e9`;
+ *   mapped to `<` first, and invisible or direction-changing characters are shown as a visible marker such as `\u27e8U+200B\u27e9`;
  * - any occurrence of the nonce is replaced by `[nonce]`;
  * - line separators other than LF (CR, U+2028, U+2029, U+0085, VT, FF) become a space, so content
  *   cannot start a new row.
@@ -42,12 +42,20 @@ export function assertNonce(nonce: string): void {
   if (!NONCE_FORMAT.test(nonce)) throw new Error("Invalid nonce");
 }
 
+/**
+ * Zero-width, bidi, soft-hyphen, blank, variation-selector and tag characters. Same set as the
+ * UI's `reveal-hidden.ts`, minus U+2028 and U+2029, which become spaces below.
+ */
+const HIDDEN =
+  // eslint-disable-next-line no-misleading-character-class -- each one is matched on its own
+  /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}\u{1d173}-\u{1d17a}]/gu;
+
 /** Breaks delimiters and look-alikes; see the format comment. `nonce` is also scrubbed. */
 export function neutralizeDelimiters(text: string, nonce?: string): string {
   let out = text
     .replace(
-      /[\u200b-\u200d\u2060\ufeff]/g,
-      (c) => `\u27e8U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}\u27e9`,
+      HIDDEN,
+      (c) => `\u27e8U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}\u27e9`,
     )
     .replace(/[\uff1c\ufe64\u22d8]/g, "<")
     .replace(/\r(?=\n|$)/g, "")
