@@ -205,7 +205,7 @@ Scope fixed by the owner: apply the factory design system Precision Console to e
 
 ## Review accuracy fixes (2026-12-24)
 
-- Posted comments keep quoted code exactly; mentions, links and HTML in prose are still defused. Of the 262 stored eval comments, 35 bodies changed when posted before and 3 change now, all in prose.
+- Posted comments keep simple quoted code exactly; mentions, links and HTML in prose are still defused, including some link forms that were missed before. Of the 262 stored eval comments, 35 bodies changed when posted before and 5 change now (2 of them inside code).
 - Different defects on the same lines are no longer merged into one comment. Paths written as `./src/a.ts` anchor, and null optional fields no longer cost the repair turn.
 - Cancelled and timed-out runs count against the daily budget and run limit when a model request was in flight.
 - After a lost response, a retry reports the comments that are on GitHub, not the new selection. A pure rename no longer marks a review partial.

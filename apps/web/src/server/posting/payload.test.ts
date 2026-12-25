@@ -1,4 +1,5 @@
 import { CreateReviewInput, type ChangedFile, type ReviewResult } from "@prc/shared";
+import { convertUnsafe } from "cmark-gfm-js";
 import { describe, expect, it } from "vitest";
 import { buildReviewPayload, runMarker } from "./payload";
 
@@ -159,5 +160,18 @@ describe("buildReviewPayload", () => {
       expect(posted.length).toBeLessThanOrEqual(8000);
       expect(posted).not.toMatch(/(^|[^A-Za-z0-9])@octocat/);
     }
+  });
+
+  it.each(["~~~", "``````"])("a suggestion cannot break out of an open %s fence", (fence) => {
+    const evil = `a\n${fence}\n@octocat [x](https://evil.test)`;
+    const built = buildReviewPayload({
+      runId: RUN,
+      headSha: HEAD,
+      result: result([comment({ body: `Look:\n\n${fence}\ncode`, suggestion: evil })]),
+      selectedIdxs: [0],
+      files,
+    });
+    const html = convertUnsafe(built.input.comments[0]?.body ?? "");
+    expect(html.replace(/<code[^>]*>[\s\S]*?<\/code>/g, "")).not.toMatch(/@octocat|evil/);
   });
 });

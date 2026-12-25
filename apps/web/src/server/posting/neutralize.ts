@@ -3,9 +3,6 @@
  * PR content, so nothing here may notify people, load remote resources or smuggle invisible text.
  */
 
-import type { Nodes } from "mdast";
-import { fromMarkdown } from "mdast-util-from-markdown";
-
 // Same set as components/review/reveal-hidden.ts, plus control characters other than tab/newline.
 const HIDDEN =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}\u{1D173}-\u{1D17A}]/gu;
@@ -31,7 +28,9 @@ export function isGitHubUrl(raw: string): boolean {
       u.hostname === "github.com" &&
       u.username === "" &&
       u.password === "" &&
-      u.port === ""
+      u.port === "" &&
+      // Markdown drops a backslash before punctuation, which can change the host.
+      !raw.includes("\\")
     );
   } catch {
     return false;
@@ -59,10 +58,17 @@ function neutralizeProse(input: string): string {
   // Reference-style definitions and remaining image markers.
   t = t.replace(/^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*\S+.*$/gm, LINK_REMOVED);
   t = t.replace(/!(?=\[)/g, "");
-  // Bare URLs (GitHub autolinks http, https and www).
-  t = t.replace(/\b(?:https?:\/\/|www\.)[^\s<>()[\]]+/gi, (m) =>
-    isGitHubUrl(m) ? m : LINK_REMOVED,
+  // Bare URLs (GitHub autolinks http, https, ftp and www).
+  t = t.replace(/(?:(?:https?|ftp):\/\/|(?<![A-Za-z0-9])www\.)[^\s<>()[\]]+/gi, (m) =>
+    // A second URL inside the match can become a link of its own.
+    isGitHubUrl(m) && !/\/\/|www\./i.test(m.slice(8)) ? m : LINK_REMOVED,
   );
+  // Whatever is left of a link or definition the rules above missed: nested brackets, a definition
+  // in a list or with its target on the next line, or brackets that the rewrite itself added.
+  t = t.replace(/\]\((?=([^)]*))/g, (m, target: string) =>
+    isGitHubUrl(target.trim().split(/\s/, 1)[0] ?? "") ? m : "] (",
+  );
+  t = t.replace(/\]:/g, "]\\:");
   // Mentions (users and teams) and `owner/repo@sha` references.
   // `_` counts as a boundary: `_@name_` is emphasis around a mention.
   t = t.replace(/(^|[^A-Za-z0-9])@(?=[A-Za-z0-9])/g, `$1${FULLWIDTH_AT}`);
@@ -73,83 +79,93 @@ function neutralizeProse(input: string): string {
   return t.replace(ACTIVE_FENCE, "$1$2($3)");
 }
 
-interface CodeRange {
-  start: number;
-  end: number;
+/** Text split into code, which is kept verbatim, and prose, which is rewritten. */
+interface Part {
+  code: boolean;
+  text: string;
 }
 
-/** Code spans and fenced blocks, in order. `safe` is false when a link definition is present. */
-function findCode(markdown: string): { ranges: CodeRange[]; safe: boolean } {
-  const ranges: CodeRange[] = [];
-  let safe = true;
-  const walk = (node: Nodes): void => {
-    if (node.type === "definition") safe = false;
-    const start = node.position?.start.offset;
-    const end = node.position?.end.offset;
-    if ((node.type === "inlineCode" || node.type === "code") && start !== undefined && end) {
-      // Indented code has no marker, and a GitHub footnote can turn it into prose: not kept.
-      if (/[`~]/.test(markdown[start] ?? "")) ranges.push({ start, end });
+const FENCE_OPEN = /^(`{3,10})([A-Za-z0-9+#.-]{0,20})$/;
+const BLANK = /^ *$/;
+/** Quotes, nested lists and indented lines: anything deeper than one list marker. */
+const NESTED = /^(?: {4}| {0,3}>| *(?:[-*+]|\d{1,9}[.)]) *(?:[-*+>]|\d{1,9}[.)])(?: |$))/;
+/** Could be the delimiter row of a table, whose cells split code spans at `|`. */
+const DELIMITER_ROW = /^[ |:>*+\-\d.)]*-[ |:>*+\-\d.)]*$/;
+/** A URL, link target, math or escape that would consume the backtick after it. */
+const EATS_BACKTICK = /(?:(?::\/\/|www\.|mailto:|xmpp:)\S*|\\)$/i;
+/** Prose in which GitHub may read a backtick as something other than a code delimiter. */
+const UNCLEAR_PROSE = /\]\(|\$|~~~/;
+
+/**
+ * Splits text into code and prose only when that needs no Markdown parser, and returns null for
+ * everything else. Code is either a fence at the left margin between blank lines, or a span of one
+ * or two backticks that opens and closes on one line, with no other backtick left on that line. So
+ * no block rule can change which backticks pair up.
+ */
+function splitCode(text: string): Part[] | null {
+  // Footnotes and link definitions can swallow lines; tabs and lone CRs change what a line is.
+  if (/[\t\r]|\[\^|\]:/.test(text)) return null;
+  const parts: Part[] = [];
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    const newline = i < lines.length - 1 ? "\n" : "";
+    const open = FENCE_OPEN.exec(line);
+    if (open) {
+      const mark = open[1] ?? "";
+      if (new RegExp(ACTIVE_FENCE.source, "i").test(line)) return null;
+      if (i > 0 && !BLANK.test(lines[i - 1] ?? "")) return null;
+      let end = i + 1;
+      while (end < lines.length && !/^\s*(?:`{3}|~{3})/.test(lines[end] ?? "")) end++;
+      if (lines[end] !== mark || !BLANK.test(lines[end + 1] ?? "")) return null;
+      parts.push({ code: true, text: lines.slice(i, end + 1).join("\n") });
+      parts.push({ code: false, text: end < lines.length - 1 ? "\n" : "" });
+      i = end;
+      continue;
     }
-    if ("children" in node) for (const child of node.children) walk(child);
-  };
-  walk(fromMarkdown(markdown));
-  return { ranges, safe };
+    if (NESTED.test(line) || DELIMITER_ROW.test(line)) return null;
+    // Even positions hold text, odd positions hold runs of backticks.
+    const pieces = line.split(/(`+)/);
+    let k = 0;
+    while (k < pieces.length - 1) {
+      const prose = pieces[k] ?? "";
+      const mark = pieces[k + 1] ?? "";
+      const close = pieces.indexOf(mark, k + 2);
+      if (mark.length > 2 || close === -1 || EATS_BACKTICK.test(prose)) return null;
+      parts.push({ code: false, text: prose });
+      parts.push({ code: true, text: pieces.slice(k + 1, close + 1).join("") });
+      k = close + 1;
+    }
+    parts.push({ code: false, text: (pieces[k] ?? "") + newline });
+  }
+  return parts.some((p) => !p.code && UNCLEAR_PROSE.test(p.text)) ? null : parts;
 }
 
-/** Constructs that GitHub reads before, or differently from, the code spans CommonMark finds. */
-const AMBIGUOUS = [
-  // A table row splits at `|` even inside backticks. This is its delimiter row.
-  /^(?=.*-)(?=.*[|:])[\s|:>*+\-\d.)]+$/m,
-  // Footnote definitions.
-  /\[\^[^\]\n]+\]:/,
-  // A bare URL swallows the backtick that follows it.
-  /(?::\/\/|www\.|mailto:|xmpp:)\S*\u0001/i,
-];
-
-/** Neutralises the prose and keeps the code verbatim, or null when the two cannot be told apart. */
+/** Neutralises the prose and keeps the code verbatim, or null when it is not certain what is code. */
 function keepCode(text: string): string | null {
-  const { ranges } = findCode(text);
-  if (ranges.length === 0) return null;
+  const parts = splitCode(text);
+  if (!parts) return null;
+  const code = parts.filter((p) => p.code).map((p) => p.text);
   // Control characters were already made visible, so these placeholders cannot be forged.
-  const code: string[] = [];
-  let stashed = "";
-  let at = 0;
-  for (const { start, end } of ranges) {
-    const raw = text.slice(start, end);
-    const fence = /^(?:`{3,}[^`\r\n]*|~{3,}.*)(?=[\r\n]|$)/.exec(raw)?.[0] ?? "";
-    stashed += `${text.slice(at, start)}\u0001${String(code.length)}\u0002`;
-    code.push(neutralizeProse(fence) + raw.slice(fence.length));
-    at = end;
-  }
-  stashed = neutralizeProse(stashed + text.slice(at));
-  if (AMBIGUOUS.some((re) => re.test(stashed))) return null;
-
-  const kept: CodeRange[] = [];
-  let out = "";
-  at = 0;
-  for (const m of stashed.matchAll(/\u0001(\d+)\u0002/g)) {
-    out += stashed.slice(at, m.index);
-    const start = out.length;
-    out += code[Number(m[1])] ?? "";
-    kept.push({ start, end: out.length });
-    at = m.index + m[0].length;
-  }
-  out += stashed.slice(at);
-  // Rewriting the prose can move a code boundary: all kept code must still parse as code.
-  const check = findCode(out);
-  const found = new Set(check.ranges.map((r) => `${String(r.start)}-${String(r.end)}`));
-  const same = kept.every((r) => found.has(`${String(r.start)}-${String(r.end)}`));
-  return check.safe && same ? out : null;
+  let n = 0;
+  const stashed = parts.map((p) => (p.code ? `\u0001${String(n++)}\u0002` : p.text)).join("");
+  const out = neutralizeProse(stashed).replace(
+    /\u0001(\d+)\u0002/g,
+    (_m, i: string) => code[Number(i)] ?? "",
+  );
+  // GitHub reads the result, not the input, so the result has to pass the same test.
+  const after = splitCode(out)?.filter((p) => p.code);
+  return after && JSON.stringify(after.map((p) => p.text)) === JSON.stringify(code) ? out : null;
 }
 
 /**
  * Makes text safe to post: no mentions, cross-repo refs, images, raw HTML or foreign links. GitHub
- * processes none of these inside code spans and fences, so code is kept verbatim. When it is not
- * certain what is code, everything is treated as prose: safe, though quoted code may then change.
+ * processes none of these inside code, so simple code spans and fences are kept verbatim. Any other
+ * text is treated as prose throughout: safe, though quoted code may then change.
  */
 export function neutralizeMarkdown(input: string, options: { keepCode?: boolean } = {}): string {
   const text = revealHiddenChars(input);
-  const kept = (options.keepCode ?? true) && /[`~]/.test(text) ? keepCode(text) : null;
+  const kept = (options.keepCode ?? true) && text.includes("`") ? keepCode(text) : null;
   return kept ?? neutralizeProse(text);
 }
 
@@ -173,6 +189,16 @@ export function cleanSuggestion(raw: string): string | null {
     .replace(HIDDEN, "");
   if (cleaned.includes("[REDACTED]") || cleaned.trim() === "") return null;
   return cleaned;
+}
+
+const FENCE_RUN = /`{3}|~{3}/;
+
+/**
+ * True when a fence left open in `prose` could be closed by a line of `code`, which would turn the
+ * rest of the suggestion into live Markdown. A longer fence around the code does not prevent that.
+ */
+export function couldEscapeFence(prose: string, code: string): boolean {
+  return FENCE_RUN.test(prose) && FENCE_RUN.test(code);
 }
 
 /** A fence longer than any backtick run in `code` (at least 3). */
