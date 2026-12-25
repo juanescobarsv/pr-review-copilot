@@ -156,6 +156,8 @@ pnpm --filter @prc/web db:seed   # builds the workspace packages first
 pnpm dev                         # http://localhost:3000
 ```
 
+The app has no login, so a local instance listens on 127.0.0.1 only and answers only to `localhost`, `127.0.0.1` or `[::1]` (ADR-059).
+
 The dashboard shows the labelled seed runs. The example env file sets `REVIEW_ENGINE=replay`, so the playground replays the synthetic sample, and Live mode replays it too, with no model key. Live reviews need `ANTHROPIC_API_KEY_DEMO`; live GitHub reads and posting need `GITHUB_TOKEN`. If port 5432 is taken, set `PRC_DB_PORT=5433` and use port 5433 in both URLs. Checks: `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 
 **Live reviews on your Claude subscription (no API key).** With Claude Code installed and logged in, set `REVIEW_ENGINE=claude-cli`; Live mode in the playground then runs `claude -p --model haiku` headless (ADR-050). Evals use the same engine: `EVAL_ENGINE=claude-cli EVAL_SUBSET=full EVAL_CONCURRENCY=1 EVAL_TIMEOUT_MS=3600000 EVAL_MAX_USD=5 pnpm evals` (`EVAL_MODEL=claude-sonnet-5-5` for Sonnet; without `EVAL_MAX_USD` the $0.50 default stops after one case). This engine is local only; the deployed demo replays the synthetic sample.

@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { createDb, type Db } from "@/db/client";
+import { clientNetwork } from "./client-network";
 
 export const DEMO_LIMIT = 20;
 export const DEMO_WINDOW_SECONDS = 600;
@@ -10,11 +11,20 @@ export interface RateLimiter {
   allow(clientKey: string): Promise<boolean>;
 }
 
-/** Hash, never the address itself, so the counter table holds no personal data. */
-export function clientKey(headers: Headers): string {
+const processSecret = randomBytes(32).toString("hex");
+
+/**
+ * A keyed hash, which cannot be matched to an address without the secret. Stored counters need a
+ * secret that every instance shares: the counter connection string. Without one, counters live in
+ * memory and a random secret per process is enough.
+ */
+export function clientKey(
+  headers: Headers,
+  secret: string = process.env.DEMO_RATELIMIT_DATABASE_URL || processSecret,
+): string {
   const ip =
     headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  return createHash("sha256").update(ip).digest("hex").slice(0, 32);
+  return createHmac("sha256", secret).update(clientNetwork(ip)).digest("hex").slice(0, 32);
 }
 
 /** Per-instance fallback: a serverless deploy gets best-effort limits when no counter DB is set. */

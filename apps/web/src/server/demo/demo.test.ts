@@ -1,4 +1,5 @@
 import childProcess from "node:child_process";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -139,6 +140,20 @@ describe("rate limiters", () => {
     expect(k).toMatch(/^[0-9a-f]{32}$/);
     expect(k).not.toContain("198");
     expect(clientKey(new Headers({ "x-real-ip": "198.51.100.7" }))).toBe(k);
+  });
+
+  it("client key depends on a secret", () => {
+    const h = new Headers({ "x-real-ip": "198.51.100.7" });
+    expect(clientKey(h, "a")).not.toBe(clientKey(h, "b"));
+    const plain = createHash("sha256").update("198.51.100.7").digest("hex");
+    expect(plain.startsWith(clientKey(h))).toBe(false);
+  });
+
+  it("client key groups an IPv6 /64 and reads a mapped address as IPv4", () => {
+    const key = (ip: string) => clientKey(new Headers({ "x-real-ip": ip }));
+    expect(key("2001:db8:1:2::1")).toBe(key("2001:0DB8:1:2:ffff:0:0:9"));
+    expect(key("2001:db8:1:2::1")).not.toBe(key("2001:db8:1:3::1"));
+    expect(key("::ffff:203.0.113.9")).toBe(key("203.0.113.9"));
   });
 
   it("postgres limiter counts from the returned row and falls back on error", async () => {

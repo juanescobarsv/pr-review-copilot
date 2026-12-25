@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { demoGuard } from "@/lib/demo/guard";
 import { isPublicDemo } from "@/lib/demo/mode";
+import { refuseForeignHost } from "@/server/local-host";
 
-/** One central gate for public demo mode (ADR-056). With the mode off it does nothing. */
+/** One central gate for public demo mode (ADR-056). With the mode off it checks the host (ADR-059). */
 export function proxy(request: NextRequest) {
-  if (!isPublicDemo()) return NextResponse.next();
+  if (!isPublicDemo()) return refuseForeignHost(request.headers) ?? NextResponse.next();
   const decision = demoGuard({
     method: request.method,
     pathname: request.nextUrl.pathname,

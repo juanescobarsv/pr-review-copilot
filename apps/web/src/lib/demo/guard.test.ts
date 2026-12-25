@@ -121,7 +121,12 @@ describe("proxy", () => {
 
   it("changes nothing when the mode is off", () => {
     delete process.env.PUBLIC_DEMO;
-    const res = proxy(req("POST", "/api/runs/abc/post"));
+    const res = proxy(
+      new NextRequest("http://localhost/api/runs/abc/post", {
+        method: "POST",
+        headers: { host: "localhost" },
+      }),
+    );
     expect(res.status).toBe(200);
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
