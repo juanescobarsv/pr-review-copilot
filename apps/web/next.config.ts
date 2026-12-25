@@ -6,6 +6,8 @@ loadRootEnv();
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Otherwise `next dev` appends an upgrade-reminder block to the tracked AGENTS.md.
+  experimental: { agentUpgrade: false },
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {
