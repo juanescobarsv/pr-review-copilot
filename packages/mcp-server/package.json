@@ -27,7 +27,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@prc/shared": "workspace:*",
-    "diff": "^9.0.0",
+    "diff": "^10.0.1",
     "octokit": "^5.0.7",
     "zod": "^4.6.7"
   },

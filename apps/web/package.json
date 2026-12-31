@@ -18,7 +18,7 @@
     "test:e2e:demo": "playwright test -c playwright.demo.config.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.354",
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
     "@anthropic-ai/sdk": "^1.24.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^1.2.2",
