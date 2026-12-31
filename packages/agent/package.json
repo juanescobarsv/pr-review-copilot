@@ -28,7 +28,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.354",
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
     "@anthropic-ai/sdk": "^1.24.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@prc/mcp-server": "workspace:*",
